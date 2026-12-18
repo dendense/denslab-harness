@@ -30,6 +30,13 @@ export const PROVIDERS = {
 
 export type ProviderId = keyof typeof PROVIDERS
 
+/** Model yang dipakai agent: model miliknya bila cocok dengan provider aktif, selain itu model bawaan. */
+export function agentModel(own: string | null | undefined, cfg: { provider: ProviderId; model: string }): { id: string; own: boolean } {
+  const ok = Boolean(own) && PROVIDERS[cfg.provider].models.some((m) => m.id === own)
+  return ok ? { id: own as string, own: true } : { id: cfg.model, own: false }
+}
+export const modelName = (provider: ProviderId, id: string) => PROVIDERS[provider].models.find((m) => m.id === id)?.name ?? id
+
 export const MODES = {
   mac: { label: "Mac", sub: "launchd", note: "LaunchAgent: jalan saat login, hidup lagi bila crash, menahan Mac tetap bangun selama ada tugas.", unit: "id.denslab.harness", cmd: "scripts/service.sh install" },
   vps: { label: "VPS", sub: "systemd", note: "Jalan 24 jam di server. Aplikasi yang ada di Mac tetap di Mac, dijangkau lewat harness-node.", unit: "denslab-harness.service", cmd: "sudo scripts/service.sh install" },

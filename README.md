@@ -11,7 +11,7 @@ Orchestrator membagi tugas, agent Claude Code / Codex mengerjakannya di Mac-mu s
 [![Node](https://img.shields.io/badge/Node-24-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/node%3Asqlite-local-003b57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![macOS](https://img.shields.io/badge/macOS-launchd-111111?logo=apple&logoColor=white)](#-layanan-latar-mac)
-[![Tests](https://img.shields.io/badge/tests-49%20passing-2ea44f)](#-perintah)
+[![Tests](https://img.shields.io/badge/tests-50%20passing-2ea44f)](#-perintah)
 
 **🇮🇩 Bahasa Indonesia** · [🇬🇧 English](README.en.md)
 
@@ -39,6 +39,7 @@ Orchestrator membagi tugas, agent Claude Code / Codex mengerjakannya di Mac-mu s
 | --- | --- |
 | 🧑‍💼 **Orchestrator + tim** | Chat ke orchestrator (Dens) atau `@nama` langsung ke agent. Dens menjawab sendiri pertanyaan ringan, atau membagi pekerjaan ke tim (maks 4 tugas), lalu merangkum hasilnya. |
 | 🤖 **Claude Code & Codex** | Agent berjalan lewat CLI dengan akun AI-mu sendiri, tanpa API key. Jawaban mengalir lewat SSE. |
+| 🧠 **Model per agent** | Setiap agent bisa punya model sendiri, mis. orchestrator Opus untuk menyusun konsep dan membagi tugas, Kode Sonnet, sisanya ikut model bawaan. Atur di **Settings → Agents**. |
 | 🕹 **Kantor pixel** | Setiap agent punya meja; status, gelembung kerja, dan antrean tampil langsung di kanvas. |
 | 🌐 **EN / ID** | Satu saklar di **Settings** mengganti bahasa panel, pesan server, dan bahasa jawaban agent. Langsung berlaku. |
 | 📊 **Limit akun** | Sisa limit 5 jam & mingguan dari laporan CLI. Saat habis, tugas tetap antre dan jalan otomatis setelah reset. |

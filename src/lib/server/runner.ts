@@ -9,7 +9,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
-import { PROVIDERS, type ProviderId } from "@/lib/config"
+import { PROVIDERS, agentModel, type ProviderId } from "@/lib/config"
 import { blockedUntil, codexLimitsFromSession, parseClaudeLimits } from "@/lib/limits"
 import type { HarnessApp } from "@/lib/config"
 import type { AgentDTO, SkillDTO, TaskDTO, TaskKind } from "@/lib/types"
@@ -216,7 +216,7 @@ function runTask(task: TaskDTO) {
   }
   const cfg = readConfig()
   const provider = cfg.provider
-  const model = agent.model && PROVIDERS[provider].models.some((m) => m.id === agent.model) ? agent.model : cfg.model
+  const model = agentModel(agent.model, cfg).id
   const sess = getAgentSession(agent.id)
   const sessionId = sess.provider === provider ? sess.sessionId : null
   const wd = resolveWorkdir(agent)

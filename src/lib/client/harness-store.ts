@@ -171,10 +171,13 @@ export class HarnessStore {
   removeAgent(agentId: string) {
     return this.act(`/api/agents/${agentId}`, "DELETE")
   }
+  setModel(agentId: string, model: string | null) {
+    return this.act(`/api/agents/${agentId}`, "PATCH", { model })
+  }
   setAccess(agentId: string, patch: { access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[] }) {
     return this.act(`/api/agents/${agentId}`, "PATCH", patch)
   }
-  addAgent(a: { name: string; role: string; skills: string[]; shirt: string; hair: string; skin: string; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null }) {
+  addAgent(a: { name: string; role: string; skills: string[]; shirt: string; hair: string; skin: string; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; model?: string | null }) {
     return this.act("/api/agents", "POST", a)
   }
 }

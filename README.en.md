@@ -11,7 +11,7 @@ An orchestrator splits the work, Claude Code / Codex agents do it on your own Ma
 [![Node](https://img.shields.io/badge/Node-24-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/node%3Asqlite-local-003b57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![macOS](https://img.shields.io/badge/macOS-launchd-111111?logo=apple&logoColor=white)](#-background-service-mac)
-[![Tests](https://img.shields.io/badge/tests-49%20passing-2ea44f)](#-commands)
+[![Tests](https://img.shields.io/badge/tests-50%20passing-2ea44f)](#-commands)
 
 [🇮🇩 Bahasa Indonesia](README.md) · **🇬🇧 English**
 
@@ -39,6 +39,7 @@ An orchestrator splits the work, Claude Code / Codex agents do it on your own Ma
 | --- | --- |
 | 🧑‍💼 **Orchestrator + team** | Chat with the orchestrator (Dens) or `@name` an agent directly. Dens answers light questions itself, or splits the work across the team (up to 4 tasks) and then summarizes the results. |
 | 🤖 **Claude Code & Codex** | Agents run through the CLIs on your own AI account, no API key needed. Answers stream over SSE. |
+| 🧠 **Model per agent** | Each agent can have its own model, e.g. Opus for the orchestrator that plans and hands out work, Sonnet for Kode, and the default model for the rest. Set it in **Settings → Agents**. |
 | 🕹 **Pixel office** | Every agent has a desk; status, work bubbles and the queue show live on the canvas. |
 | 🌐 **EN / ID** | One switch in **Settings** changes the panel language, server messages and the language agents answer in. Applies immediately. |
 | 📊 **Account limits** | Remaining 5-hour and weekly limits, as reported by the CLI. When a limit runs out, tasks stay queued and start on their own after the reset. |

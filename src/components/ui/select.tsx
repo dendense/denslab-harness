@@ -66,22 +66,25 @@ function SelectLabel({ className, ...props }: React.ComponentProps<typeof Select
   )
 }
 
-function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+/** `hint` tampil di bawah label di menu saja, tidak ikut ke nilai terpilih di tombol. */
+function SelectItem({ className, children, hint, ...props }: React.ComponentProps<typeof SelectPrimitive.Item> & { hint?: React.ReactNode }) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
         "relative flex w-full cursor-default select-none items-center gap-2 rounded-lg py-2 pl-2.5 pr-8 text-sm outline-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg:not([class*='size-'])]:size-4",
+        hint != null && "flex-col items-start gap-0.5",
         className
       )}
       {...props}
     >
-      <span className="absolute right-2.5 flex size-4 items-center justify-center">
+      <span className="absolute top-2.5 right-2.5 flex size-4 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
           <CheckIcon className="size-4 text-primary" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      {hint != null && <span className="text-xs text-muted-foreground">{hint}</span>}
     </SelectPrimitive.Item>
   )
 }

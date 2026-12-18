@@ -106,7 +106,8 @@ export function createAgent(a: NewAgent): AgentDTO {
   return out
 }
 
-export function updateAgent(id: string, patch: { name?: string; paused?: boolean; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[]; skillIds?: string[] }) {
+export function updateAgent(id: string, patch: { name?: string; paused?: boolean; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[]; skillIds?: string[]; model?: string | null }) {
+  if (patch.model !== undefined) getDb().prepare("UPDATE agents SET model = ? WHERE id = ?").run(patch.model, id)
   if (patch.app !== undefined) getDb().prepare("UPDATE agents SET app = ? WHERE id = ?").run(patch.app, id)
   if (patch.appTools !== undefined) getDb().prepare("UPDATE agents SET app_tools = ? WHERE id = ?").run(JSON.stringify(patch.appTools), id)
   if (patch.skillIds !== undefined) getDb().prepare("UPDATE agents SET skill_ids = ? WHERE id = ?").run(JSON.stringify(patch.skillIds), id)

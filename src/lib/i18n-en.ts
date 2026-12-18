@@ -1,6 +1,14 @@
 // Kamus Indonesia → Inggris. Kunci = teks Indonesia persis seperti di kode (lihat src/lib/i18n.ts).
 // Dijaga lengkap oleh test/i18n.test.ts.
 export const EN: Record<string, string> = {
+  // Model per agent.
+  "Bawaan ({model})": "Default ({model})",
+  "Model {name}": "Model for {name}",
+  "Model {name}: {model}": "{name} now uses {model}",
+  "Ikut model bawaan.": "Follows the default model.",
+  "Bisa diganti kapan saja.": "You can change it any time.",
+  "Model bawaan untuk agent yang tidak punya model sendiri. Model per agent diatur di tab Agents.": "Default model for agents without their own. Set a model per agent in the Agents tab.",
+  "Model sendiri": "Own model",
   // Pesan validasi zod (config & route), diterjemahkan lewat fail().
   "Model tidak cocok dengan provider": "The model doesn't match the provider",
   "Perintah MCP harus \"node\" atau path lengkap": "The MCP command must be \"node\" or a full path",

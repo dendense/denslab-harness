@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useStore, type HarnessStore } from "@/lib/client/harness-store"
 import { useLang, useLocale, useT } from "@/lib/client/i18n"
 import { askNotify, notifyPermission, type NotifyPermission } from "@/lib/client/notify"
-import { MODES, PASSWORD_MIN, PROVIDERS, START_COMMANDS, appId, joinCommand, splitCommand, type HarnessApp, type HarnessConfig, type ModeId, type ProviderId } from "@/lib/config"
+import { MODES, PASSWORD_MIN, PROVIDERS, agentModel, modelName, START_COMMANDS, appId, joinCommand, splitCommand, type HarnessApp, type HarnessConfig, type ModeId, type ProviderId } from "@/lib/config"
 import { k, type Lang } from "@/lib/i18n"
 import type { AgentDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -97,7 +97,7 @@ export function SettingsDialog({
               <SettingsTab config={config} onSaved={onConfigSaved} />
             </TabsContent>
             <TabsContent value="agents">
-              <AgentsTab store={store} apps={apps} />
+              <AgentsTab store={store} apps={apps} config={config} />
             </TabsContent>
             <TabsContent value="apps">
               <AppsTab apps={apps} onSaved={onAppsSaved} />
@@ -242,6 +242,7 @@ function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: 
             </Button>
           ))}
         </div>
+        <p className="text-xs text-muted-foreground">{t("Model bawaan untuk agent yang tidak punya model sendiri. Model per agent diatur di tab Agents.")}</p>
       </section>
       <section className="grid gap-4 sm:grid-cols-2">
         <Field label={t("Nama orchestrator")} htmlFor="s-orch">
@@ -452,11 +453,33 @@ function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: H
   )
 }
 
-function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] }) {
+/** Pilih model agent; "default" = ikut model bawaan di tab Settings. */
+function ModelSelect({ id, config, value, onChange, size = "default", className, label }: { id: string; config: HarnessConfig; value: string | null; onChange: (m: string | null) => void; size?: "sm" | "default"; className?: string; label?: string }) {
+  const t = useT()
+  const models = PROVIDERS[config.provider].models
+  const cur = value && models.some((m) => m.id === value) ? value : "default"
+  return (
+    <Select value={cur} onValueChange={(v) => onChange(v === "default" ? null : v)}>
+      <SelectTrigger id={id} size={size} className={className} aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="default">{t("Bawaan ({model})", { model: modelName(config.provider, config.model) })}</SelectItem>
+        {models.map((m) => (
+          <SelectItem key={m.id} value={m.id} hint={t(m.note)}>
+            {m.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: HarnessApp[]; config: HarnessConfig }) {
   useStore(store)
   const toast = useToast()
   const t = useT()
-  const [f, setF] = React.useState({ name: "", role: "", skills: "", shirt: SHIRTS[0], access: "web" as AgentDTO["access"], workdir: "" })
+  const [f, setF] = React.useState({ name: "", role: "", skills: "", shirt: SHIRTS[0], access: "web" as AgentDTO["access"], workdir: "", model: null as string | null })
   const [busy, setBusy] = React.useState(false)
   const [editing, setEditing] = React.useState<string | null>(null)
   const taken = new Set(store.agents.map((a) => a.sprite.desk))
@@ -477,11 +500,12 @@ function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] })
       skin: SKINS[store.agents.length % SKINS.length],
       access: f.access,
       workdir: f.access === "web" ? null : f.workdir.trim() || null,
+      model: f.model,
     })
     setBusy(false)
     if (ok) {
       toast({ title: t("{name} bergabung", { name: f.name.trim() }), description: t("Agent baru berjalan dari pintu ke kantor."), tone: "success" })
-      setF({ name: "", role: "", skills: "", shirt: SHIRTS[(SHIRTS.indexOf(f.shirt) + 1) % SHIRTS.length], access: "web", workdir: "" })
+      setF({ name: "", role: "", skills: "", shirt: SHIRTS[(SHIRTS.indexOf(f.shirt) + 1) % SHIRTS.length], access: "web", workdir: "", model: null })
     }
   }
 
@@ -511,6 +535,17 @@ function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] })
                   {a.appTools.length > 0 && <Badge variant="outline" className="shrink-0">{a.appTools.length} tool {apps.find((x) => x.id === a.app)?.name ?? a.app}</Badge>}
                   </span>
                 </span>
+                <ModelSelect
+                  id={`model-${a.id}`}
+                  size="sm"
+                  className="w-auto max-w-[200px] shrink-0"
+                  label={t("Model {name}", { name: a.name })}
+                  config={config}
+                  value={a.model}
+                  onChange={async (m) => {
+                    if (await store.setModel(a.id, m)) toast({ title: t("Model {name}: {model}", { name: a.name, model: modelName(config.provider, agentModel(m, config).id) }), description: m ? undefined : t("Ikut model bawaan."), tone: "success" })
+                  }}
+                />
                 <Button variant="ghost" size="icon-sm" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} aria-label={t("Akses & folder {name}", { name: a.name })} title={t("Akses & folder")}>
                   <FolderCogIcon />
                 </Button>
@@ -550,7 +585,10 @@ function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] })
             <Input id="n-skills" value={f.skills} onChange={(e) => setF({ ...f, skills: e.target.value })} placeholder="desain, figma, warna" />
           </Field>
         </div>
-        <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+        <div className="grid gap-3 sm:grid-cols-[180px_180px_1fr]">
+          <Field label="Model" htmlFor="n-model" hint={t("Bisa diganti kapan saja.")}>
+            <ModelSelect id="n-model" config={config} value={f.model} onChange={(model) => setF({ ...f, model })} />
+          </Field>
           <Field label={t("Akses")} htmlFor="n-access" hint={t(ACCESS[f.access].note)}>
             <AccessSelect id="n-access" value={f.access} onChange={(access) => setF({ ...f, access })} />
           </Field>

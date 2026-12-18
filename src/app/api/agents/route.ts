@@ -2,7 +2,8 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
-import { hasSession } from "@/lib/server/auth"
+import { PROVIDERS } from "@/lib/config"
+import { hasSession, readConfig } from "@/lib/server/auth"
 import { DATA_DIR } from "@/lib/server/db"
 import { fail, sameOrigin } from "@/lib/server/http"
 import { createAgent, listAgents, listApps } from "@/lib/server/store"
@@ -19,6 +20,7 @@ const body = z.object({
   access: z.enum(["web", "read", "write"]).default("web"),
   workdir: z.string().max(400).nullable().default(null),
   app: z.string().regex(/^[a-z0-9-]{1,32}$/).nullable().default(null),
+  model: z.string().max(40).nullable().default(null),
 })
 
 export async function POST(req: Request) {
@@ -28,6 +30,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? "Data tidak valid")
   const d = parsed.data
   if (listAgents().some((a) => a.name.toLowerCase() === d.name.toLowerCase())) return fail(409, "Nama itu sudah dipakai")
+  if (d.model && !PROVIDERS[readConfig().provider].models.some((m) => m.id === d.model)) return fail(400, "Model tidak cocok dengan provider")
   if (d.app && !listApps().some((x) => x.id === d.app)) return fail(400, "Aplikasi tidak ada")
   let workdir: string | null = null
   if (d.workdir?.trim()) {
@@ -36,7 +39,7 @@ export async function POST(req: Request) {
     workdir = c.path
   }
   try {
-    const agent = createAgent({ name: d.name, role: d.role || "Agent", skills: d.skills, sprite: { shirt: d.shirt, hair: d.hair, skin: d.skin }, access: d.access, workdir, app: d.app })
+    const agent = createAgent({ name: d.name, role: d.role || "Agent", skills: d.skills, sprite: { shirt: d.shirt, hair: d.hair, skin: d.skin }, access: d.access, workdir, app: d.app, model: d.model })
     return NextResponse.json({ ok: true, agent })
   } catch (e) {
     return fail(409, (e as Error).message)

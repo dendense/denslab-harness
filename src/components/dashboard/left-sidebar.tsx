@@ -11,7 +11,7 @@ import { Progress } from "@/components/ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useStore, type HarnessStore } from "@/lib/client/harness-store"
 import { useLang, useT } from "@/lib/client/i18n"
-import { PROVIDERS, type HarnessConfig } from "@/lib/config"
+import { PROVIDERS, agentModel, type HarnessConfig } from "@/lib/config"
 import { k, localeOf } from "@/lib/i18n"
 import { blockedUntil, limitLabel, shownPct, untilText } from "@/lib/limits"
 import type { AgentDTO, LimitsDTO } from "@/lib/types"
@@ -186,6 +186,11 @@ export function LeftSidebar({
                     {a.kind === "orchestrator" && (
                       <Badge variant="secondary" className="h-[18px] px-1.5 font-mono text-[10px]">
                         default
+                      </Badge>
+                    )}
+                    {agentModel(a.model, config).own && (
+                      <Badge variant="outline" className="h-[18px] px-1.5 font-mono text-[10px]" title={t("Model sendiri")}>
+                        {a.model}
                       </Badge>
                     )}
                   </span>
