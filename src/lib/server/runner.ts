@@ -17,8 +17,10 @@ import type { AgentDTO, SkillDTO, TaskDTO, TaskKind } from "@/lib/types"
 import { k, translate, type Vars } from "@/lib/i18n"
 
 import { readConfig } from "./auth"
-import { MCP_SERVER, claudeArgs, codexAllowedItems, codexArgs, type CliMcp } from "./cli-args"
+import { MCP_SERVER, SECRET_GLOBS, claudeArgs, codexAllowedItems, codexArgs, type CliMcp } from "./cli-args"
 import { DATA_DIR } from "./db"
+import { pickMemories, saveMemoryItems } from "./memory"
+import { memoryRules, memorySection, parseMemory, type MemoryRow } from "@/lib/memory"
 import { delegationRules, parseDelegation, summaryPrompt, teamLines, terseSection } from "@/lib/delegation"
 import {
   addMessage,
@@ -104,7 +106,7 @@ function cavemanText(): string | null {
 /** Batas total isi skill di system prompt satu agent. */
 export const SKILLS_PROMPT_MAX = 80_000
 
-export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[]; terse?: string | null; lang?: "id" | "en" }): string {
+export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[]; terse?: string | null; lang?: "id" | "en"; memory?: MemoryRow[] | null }): string {
   const orch = agent.kind === "orchestrator"
   const lines = [
     `Kamu adalah ${agent.name}, ${agent.role} dalam tim agent AI pribadi milik pengguna di Denslab Harness.`,
@@ -147,6 +149,8 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
     "- Sebutkan sumber (judul + URL) bila jawabanmu berasal dari web.",
     "- Jangan pernah meminta atau menampilkan password, API key, atau token.",
   )
+  // null/undefined = memory mati. Aturannya statis; daftar memory (berubah-ubah) di paling akhir.
+  if (o.memory) lines.push(...memoryRules(orch))
   // undefined = mati; null/string = laporan ringkas (string = isi skill caveman).
   if (o.terse !== undefined) lines.push(...terseSection(all.find((a) => a.kind === "orchestrator")?.name ?? "orchestrator", o.terse, o.lang))
   if (o.skills?.length) {
@@ -163,6 +167,8 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
       lines.push("</skill>")
     }
   }
+  // Blok terakhir supaya bagian awal system prompt tetap stabil untuk cache prompt CLI.
+  if (o.memory) lines.push(...memorySection(o.memory))
   return lines.join("\n")
 }
 
@@ -232,8 +238,10 @@ function runTask(task: TaskDTO) {
   const tools = appMcp(agent)
   const skills = listSkills().filter((sk) => agent.skillIds.includes(sk.id))
   const terse = task.kind === "delegated" && cfg.terseReports ? cavemanText() : undefined
-  const sys = systemPrompt(agent, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills, terse, lang: cfg.lang })
-  const run = { prompt: getTaskPrompt(task.id), model, sys, sessionId, access, cwd, mcp: tools?.mcp ?? null }
+  const prompt = getTaskPrompt(task.id)
+  const memory = cfg.memory ? pickMemories(agent.id, prompt) : null
+  const sys = systemPrompt(agent, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills, terse, lang: cfg.lang, memory })
+  const run = { prompt, model, sys, sessionId, access, cwd, mcp: tools?.mcp ?? null }
   const args = provider === "claude" ? claudeArgs(run) : codexArgs(run)
   const bin = PROVIDERS[provider].bin
   const codexAllowed = codexAllowedItems(access, !!tools)
@@ -248,6 +256,7 @@ function runTask(task: TaskDTO) {
     Sesi: sessionId ? `lanjut ${sessionId}` : "baru",
     Laporan: terse !== undefined ? `ringkas (caveman${terse ? "" : ", teks cadangan"})` : null,
     Skill: skills.length ? skills.map((sk) => sk.name).join(", ") : null,
+    Memory: memory ? `${memory.length} baris` : "mati",
     Aplikasi: tools ? `${tools.app.name}: ${tools.mcp.tools.join(", ")}` : null,
     Perintah: `${bin} ${maskArgs(args)}`,
     Mulai: new Date().toISOString(),
@@ -461,6 +470,10 @@ function runTask(task: TaskDTO) {
       error = st.lastError ?? loginHint(provider, tail) ?? (code === null ? L("Proses berhenti") : L("{bin} keluar dengan kode {code}", { bin, code }) + (tail ? `: ${tail}` : ""))
     }
     let text = (st.text || st.finalTexts.join("\n\n")).trim()
+    // Blok <memory> selalu dibuang dari chat; isinya disimpan hanya bila run berhasil dan memory aktif.
+    const mem = parseMemory(text, { allowTeam: agent!.kind === "orchestrator", secretGlobs: SECRET_GLOBS })
+    text = mem.clean
+    const memSaved = !error && memory ? saveMemoryItems(agent!.id, mem.items, task.id) : 0
     // Orchestrator membagi tugas: blok <delegasi> dibuang dari chat dan diubah jadi tugas anak.
     const delegate = !error && agent!.kind === "orchestrator" && task.kind === "user" ? parseDelegation(text, listAgents()) : null
     if (delegate) text = delegate.clean || (delegate.items.length ? L("Aku bagikan ke tim.") : "")
@@ -477,7 +490,7 @@ function runTask(task: TaskDTO) {
       costUsd: st.cost,
       endedAt: Date.now(),
     })
-    log.add(error ? "gagal" : "selesai", [error, `kode keluar ${code ?? "-"}`, `token ${st.tokensIn} masuk / ${st.tokensOut} keluar`, st.cost !== null ? `≈ $${st.cost.toFixed(4)}` : null, st.files.length ? `file: ${st.files.join(", ")}` : null].filter(Boolean).join("\n"))
+    log.add(error ? "gagal" : "selesai", [error, `kode keluar ${code ?? "-"}`, `token ${st.tokensIn} masuk / ${st.tokensOut} keluar`, st.cost !== null ? `≈ $${st.cost.toFixed(4)}` : null, st.files.length ? `file: ${st.files.join(", ")}` : null, memSaved || mem.rejected.length ? `memory: ${memSaved} disimpan, ${mem.rejected.length} ditolak` : null].filter(Boolean).join("\n"))
     try {
       writeRunLog(DATA_DIR, task.id, log.toString())
     } catch {

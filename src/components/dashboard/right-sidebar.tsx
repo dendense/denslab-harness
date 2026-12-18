@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useStore, type HarnessStore } from "@/lib/client/harness-store"
 import { useT } from "@/lib/client/i18n"
 import { stripDelegation } from "@/lib/delegation"
+import { stripMemory } from "@/lib/memory"
 import { k } from "@/lib/i18n"
 import type { MessageDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -212,7 +213,9 @@ function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
   const cur = task && (task.messageId === null || task.messageId === m.id) ? task : null
   const activity = cur ? store.activity.get(cur.id) : undefined
   // Blok <delegasi> milik orchestrator disembunyikan, juga saat masih mengalir.
-  const shown = a?.kind === "orchestrator" ? stripDelegation(m.text) || (m.status === "streaming" ? "" : m.text) : m.text
+  // Blok <memory> (Tahap 8a) disembunyikan untuk semua agent.
+  const raw = m.status === "streaming" ? stripMemory(m.text) : m.text
+  const shown = a?.kind === "orchestrator" ? stripDelegation(raw) || (m.status === "streaming" ? "" : raw) : raw
   return (
     <li className="mr-2 flex items-start gap-2">
       {a && <Portrait agent={a} className="mt-0.5 size-7" />}
