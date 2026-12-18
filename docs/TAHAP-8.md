@@ -13,6 +13,12 @@ Prinsip hemat token untuk semua bagian:
 
 ## 8a. Memory per agent
 
+**Status: selesai 18 Des 2026** (commit `1f6e11f`, `e9dae5c`, `1b364ff`). Catatan pelaksanaan:
+FTS5 tersedia di Node 24, tetapi pencarian memakai skor kata kunci di JS (`src/lib/memory.ts`) karena
+maks 60 baris per agent; tidak perlu tabel FTS beserta trigger sinkronnya. Uji nyata satu tugas Haiku
+di server uji 4901 **belum** dilakukan (server uji tidak diizinkan dijalankan saat run terjadwal); coba
+manual: kirim tugas kecil ke agent ber-model Haiku, lalu cek tombol Memory dan log run (`Memory: n baris`).
+
 **Tujuan:** agent mengingat fakta, preferensi Deny, dan pelajaran dari tugas sebelumnya, tanpa
 membaca ulang seluruh riwayat.
 

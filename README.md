@@ -40,6 +40,7 @@ Orchestrator membagi tugas, agent Claude Code / Codex mengerjakannya di Mac-mu s
 | 🧑‍💼 **Orchestrator + tim** | Chat ke orchestrator (Dens) atau `@nama` langsung ke agent. Dens menjawab sendiri pertanyaan ringan, atau membagi pekerjaan ke tim (maks 4 tugas), lalu merangkum hasilnya. |
 | 🤖 **Claude Code & Codex** | Agent berjalan lewat CLI dengan akun AI-mu sendiri, tanpa API key. Jawaban mengalir lewat SSE. |
 | 🧠 **Model per agent** | Setiap agent bisa punya model sendiri, mis. orchestrator Opus untuk menyusun konsep dan membagi tugas, Kode Sonnet, sisanya ikut model bawaan. Atur di **Settings → Agents**. |
+| 📝 **Memory per agent** | Agent mengingat fakta, preferensimu, dan pelajaran antartugas tanpa panggilan AI tambahan (maks 6 baris per tugas). Lihat, pin, hapus, atau tambah lewat tombol **Memory** di **Settings → Agents**. |
 | 🕹 **Kantor pixel** | Setiap agent punya meja; status, gelembung kerja, dan antrean tampil langsung di kanvas. |
 | 🌐 **EN / ID** | Satu saklar di **Settings** mengganti bahasa panel, pesan server, dan bahasa jawaban agent. Langsung berlaku. |
 | 📊 **Limit akun** | Sisa limit 5 jam & mingguan dari laporan CLI. Saat habis, tugas tetap antre dan jalan otomatis setelah reset. |
@@ -174,6 +175,7 @@ Akses diatur per agent di **Settings → Agents**: *Web saja*, *Baca file*, atau
 - [x] Tahap 1–6: dashboard, kantor pixel, delegasi, akses per agent, limit, runs & logs, skill, MCP
 - [x] Tahap 7: hidup terus di Mac (LaunchAgent, tahan tidur, pulih otomatis)
 - [x] Bahasa EN / ID
+- [x] Tahap 8a: memory per agent
 - [ ] Konfirmasi sebelum agent menulis
 - [ ] Tahap 8–9: mode VPS lewat Tailscale
 
