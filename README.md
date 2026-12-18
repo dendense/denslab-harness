@@ -19,6 +19,7 @@ Konsep lengkap: [docs/CONCEPT.md](docs/CONCEPT.md). Prototype awal: [prototype/i
 - **Notifikasi:** tugas yang selesai atau gagal dikabarkan lewat toast saat chat dilipat, atau notifikasi browser saat tab tidak aktif (izinkan di Settings). Jumlah tugas aktif tampil di judul tab.
 - **Jalankan server aplikasi:** bila Rin Studio, Trading Desk, atau aplikasi lain mati, tab-nya menampilkan tombol **Jalankan server**. Perintahnya diatur di Settings → Aplikasi (folder + perintah, tanpa shell; hanya `bash`, `sh`, `node`, `npm`, `npx`, `pnpm`, `bun` atau path lengkap). Proses berjalan terlepas dari harness, log di `data/logs/app-<id>.log`.
 - **Pustaka skill:** Settings → Skills & MCP. Tambah skill sendiri (markdown) atau impor `SKILL.md` dari `~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills`, dan plugin Claude Code. Isinya disisipkan ke system prompt agent yang dicentang (Claude maupun Codex), maks 40 ribu karakter per skill dan 80 ribu per agent.
+- **Laporan tim ringkas:** tugas yang dibagikan orchestrator dijawab gaya Caveman (isi skill `caveman` dari pustaka atau `~/.claude/skills`, atau teks bawaan) karena laporannya dibaca orchestrator, bukan pengguna. Rangkuman akhir tetap bahasa biasa. Saklar di Settings → Settings → Laporan tim.
 - **Tool aplikasi (MCP):** aplikasi bisa punya server MCP (`mcp` di pengaturan aplikasi). Agent yang terhubung hanya memakai tool yang dicentang di Settings → Agents, selalu lewat `scripts/mcp-guard.mjs`:
   - Tool berbau order, eksekusi, atau transfer selalu diblokir.
   - `guards` bisa memaksa atau membatasi argumen.

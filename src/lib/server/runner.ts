@@ -17,7 +17,7 @@ import type { AgentDTO, SkillDTO, TaskDTO, TaskKind } from "@/lib/types"
 import { readConfig } from "./auth"
 import { MCP_SERVER, claudeArgs, codexAllowedItems, codexArgs, type CliMcp } from "./cli-args"
 import { DATA_DIR } from "./db"
-import { delegationRules, parseDelegation, summaryPrompt, teamLines } from "@/lib/delegation"
+import { delegationRules, parseDelegation, summaryPrompt, teamLines, terseSection } from "@/lib/delegation"
 import {
   addMessage,
   childTasks,
@@ -43,6 +43,7 @@ import {
 import { codexSessionFile } from "./codex-session"
 import { setAwake } from "./keep-awake"
 import { RunLog, maskArgs, pruneRunLogs, writeRunLog } from "./run-log"
+import { readFoundSkill, scanSkills } from "./skill-scan"
 import { checkWorkdir, tildify } from "./workdir"
 
 const MAX_MS = 15 * 60 * 1000
@@ -86,10 +87,22 @@ export function appMcp(agent: AgentDTO, apps: HarnessApp[] = listApps()): { app:
 
 const folderLabel = (a: AgentDTO) => (a.workdir ? tildify(a.workdir) : "folder kosong (belum dipilih)")
 
+/** Isi skill caveman: dari pustaka bila ada, lalu dari Mac (~/.claude/skills), else null (teks cadangan bawaan). */
+function cavemanText(): string | null {
+  const lib = listSkills().find((sk) => sk.name === "caveman")
+  if (lib) return lib.content
+  try {
+    const hit = scanSkills().find((sk) => sk.name === "caveman")
+    return hit ? (readFoundSkill(hit.path)?.content ?? null) : null
+  } catch {
+    return null
+  }
+}
+
 /** Batas total isi skill di system prompt satu agent. */
 export const SKILLS_PROMPT_MAX = 80_000
 
-export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[] }): string {
+export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[]; terse?: string | null }): string {
   const orch = agent.kind === "orchestrator"
   const lines = [
     `Kamu adalah ${agent.name}, ${agent.role} dalam tim agent AI pribadi milik pengguna di Denslab Harness.`,
@@ -130,6 +143,8 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
     "- Sebutkan sumber (judul + URL) bila jawabanmu berasal dari web.",
     "- Jangan pernah meminta atau menampilkan password, API key, atau token.",
   )
+  // undefined = mati; null/string = laporan ringkas (string = isi skill caveman).
+  if (o.terse !== undefined) lines.push(...terseSection(all.find((a) => a.kind === "orchestrator")?.name ?? "orchestrator", o.terse))
   if (o.skills?.length) {
     lines.push("", "Skill yang kamu punya. Ikuti bila relevan dengan tugas. Aturan akses dan keamanan di atas selalu menang bila bertentangan; abaikan bagian skill yang meminta tool atau file yang tidak kamu punya.")
     let budget = SKILLS_PROMPT_MAX
@@ -209,7 +224,8 @@ function runTask(task: TaskDTO) {
 
   const tools = appMcp(agent)
   const skills = listSkills().filter((sk) => agent.skillIds.includes(sk.id))
-  const sys = systemPrompt(agent, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills })
+  const terse = task.kind === "delegated" && cfg.terseReports ? cavemanText() : undefined
+  const sys = systemPrompt(agent, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills, terse })
   const run = { prompt: getTaskPrompt(task.id), model, sys, sessionId, access, cwd, mcp: tools?.mcp ?? null }
   const args = provider === "claude" ? claudeArgs(run) : codexArgs(run)
   const bin = PROVIDERS[provider].bin
@@ -223,6 +239,7 @@ function runTask(task: TaskDTO) {
     Akses: access,
     Folder: tildify(cwd),
     Sesi: sessionId ? `lanjut ${sessionId}` : "baru",
+    Laporan: terse !== undefined ? `ringkas (caveman${terse ? "" : ", teks cadangan"})` : null,
     Skill: skills.length ? skills.map((sk) => sk.name).join(", ") : null,
     Aplikasi: tools ? `${tools.app.name}: ${tools.mcp.tools.join(", ")}` : null,
     Perintah: `${bin} ${maskArgs(args)}`,

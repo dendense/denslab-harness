@@ -60,6 +60,8 @@ export const configSchema = z
     autolock: z.number().int().refine((m) => [0, 5, 15, 30, 60].includes(m)),
     mode: z.enum(["mac", "vps", "manual"]),
     keepAwake: z.boolean(),
+    /** Tugas dari orchestrator dijawab ringkas gaya Caveman (hemat token); rangkuman untuk pengguna tetap biasa. */
+    terseReports: z.boolean(),
     tailnet: z.string().trim().max(120),
     role: z.enum(["primary", "standby"]),
   })
@@ -75,6 +77,7 @@ export const DEFAULT_CONFIG: HarnessConfig = {
   autolock: 30,
   mode: "mac",
   keepAwake: true,
+  terseReports: true,
   tailnet: "",
   role: "primary",
 }

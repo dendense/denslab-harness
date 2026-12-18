@@ -236,6 +236,16 @@ function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: 
         </div>
         <span className="text-xs text-muted-foreground">Panel terkunci setelah tidak ada aktivitas. Dicek juga di server.</span>
       </section>
+      <section className="grid gap-2">
+        <h3 className="text-sm font-bold">Laporan tim</h3>
+        <label className="flex items-center gap-3">
+          <Switch checked={c.terseReports} onCheckedChange={(v) => set("terseReports", v)} />
+          <span className="text-sm">Laporan tugas dari {c.orch} ditulis ringkas (gaya Caveman)</span>
+        </label>
+        <span className="text-xs text-muted-foreground">
+          Hasil kerja anggota tim dibaca {c.orch}, bukan kamu, jadi ditulis tanpa basa-basi untuk menghemat token. Rangkuman akhir {c.orch} untukmu tetap bahasa biasa. Isi gayanya dari skill caveman (pustaka atau ~/.claude/skills), atau teks bawaan bila tidak ada.
+        </span>
+      </section>
       <NotifySection />
       <section className="grid gap-3">
         <h3 className="text-sm font-bold">Ganti password</h3>

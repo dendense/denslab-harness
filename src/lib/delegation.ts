@@ -81,5 +81,30 @@ export function summaryPrompt(kids: { task: TaskDTO; agentName: string; text: st
     parts.join("\n\n"),
     "",
     "Rangkum untuk pengguna: apa yang sudah dikerjakan, file yang berubah, apa yang gagal, dan langkah berikutnya bila ada. Jangan membagi tugas lagi.",
+    "Laporan tim bisa ditulis sangat ringkas; rangkumanmu tetap dalam Bahasa Indonesia biasa yang utuh dan mudah dibaca pengguna.",
   ].join("\n")
+}
+
+/** Pengganti bila skill caveman tidak ada di pustaka maupun di Mac (mis. harness di VPS). */
+export const TERSE_FALLBACK = [
+  "Jawab dulu, alasan kemudian, lalu langkah berikutnya. Pola: [hal] [tindakan] [alasan]. [langkah].",
+  "Buang basa-basi: tanpa salam, pembuka, rekap, penutup, atau kata pengisi.",
+  "Semua fakta teknis tetap utuh: kode, perintah, path, angka, pesan error, nama file. Satu karakter salah bisa merusaknya.",
+  "Jangan buang negasi atau syarat. Jelas lebih penting daripada pendek.",
+  "Daftar pendek boleh; paragraf panjang tidak.",
+].join("\n")
+
+/**
+ * Bagian system prompt untuk tugas dari orchestrator: laporannya dibaca orchestrator, bukan pengguna,
+ * jadi ditulis ringkas gaya Caveman untuk menghemat token. `skill` = isi SKILL.md caveman bila tersedia.
+ */
+export function terseSection(orchName: string, skill?: string | null): string[] {
+  return [
+    "",
+    `Gaya laporan: tugas ini dari ${orchName}. Laporanmu dibaca ${orchName} untuk dirangkum, bukan langsung oleh pengguna.`,
+    "Tulis laporan sangat ringkas memakai gaya Caveman di bawah, tetap dalam Bahasa Indonesia. Abaikan bagian skill tentang perintah /caveman, mode, atau persistensi: gaya ini hanya untuk laporan tugas ini.",
+    '<skill name="caveman">',
+    (skill?.trim() || TERSE_FALLBACK).slice(0, 12_000),
+    "</skill>",
+  ]
 }
