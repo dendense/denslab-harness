@@ -78,6 +78,13 @@ pemilihan sesuai anggaran, blok tidak tampil di chat.
 
 ## 8b. Progres ke Obsidian
 
+**Status: selesai 18 Des 2026** (commit `1890e8d`, `980a9d9`). Diuji ujung-ke-ujung di server uji 4901
+dengan vault sementara dan dua tugas Haiku: log harian ditambah setelah debounce 30 detik, catatan proyek
+hanya berubah di antara penanda, teks manual di bawah penanda utuh. Uji yang sama juga membuktikan 8a:
+blok `<memory>` hilang dari chat, memory tersimpan, lalu disuntik di tugas berikutnya (`Memory 1 baris`).
+Vault asli belum diaktifkan: Deny menyalakannya sendiri di Settings → Server (vault `~/Documents/AI/vault`,
+folder `10-Proyek`), lalu klik **Tulis sekarang**. Nama repo di frontmatter diambil dari `git remote`.
+
 **Vault:** `~/Documents/AI/vault`. Struktur PARA: `00-Inbox`, `10-Proyek`, `20-Pengetahuan`,
 `30-Referensi`, `90-Arsip`. Catatan proyek memakai frontmatter `tags`, `status`, `repo`,
 `diperbarui` (contoh: `10-Proyek/denslab-trading.md`).

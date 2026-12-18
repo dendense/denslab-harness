@@ -41,6 +41,7 @@ An orchestrator splits the work, Claude Code / Codex agents do it on your own Ma
 | 🤖 **Claude Code & Codex** | Agents run through the CLIs on your own AI account, no API key needed. Answers stream over SSE. |
 | 🧠 **Model per agent** | Each agent can have its own model, e.g. Opus for the orchestrator that plans and hands out work, Sonnet for Kode, and the default model for the rest. Set it in **Settings → Agents**. |
 | 📝 **Memory per agent** | Agents remember facts, your preferences and lessons across tasks with no extra AI calls (max 6 lines per task). View, pin, delete or add them with the **Memory** button in **Settings → Agents**. |
+| 📓 **Progress to Obsidian** | The harness writes a project note and a daily log to your Obsidian vault from task data, with no tokens. Your text outside the harness markers is never changed. Set it in **Settings → Server**. |
 | 🕹 **Pixel office** | Every agent has a desk; status, work bubbles and the queue show live on the canvas. |
 | 🌐 **EN / ID** | One switch in **Settings** changes the panel language, server messages and the language agents answer in. Applies immediately. |
 | 📊 **Account limits** | Remaining 5-hour and weekly limits, as reported by the CLI. When a limit runs out, tasks stay queued and start on their own after the reset. |
@@ -176,6 +177,7 @@ Access is set per agent in **Settings → Agents**: *Web only*, *Read files* or 
 - [x] Stage 7: always on on the Mac (LaunchAgent, stay awake, auto-recovery)
 - [x] EN / ID language
 - [x] Stage 8a: per-agent memory
+- [x] Stage 8b: progress to Obsidian
 - [ ] Confirmation before an agent writes
 - [ ] Stages 8–9: VPS mode over Tailscale
 
