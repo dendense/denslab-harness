@@ -396,19 +396,20 @@ function AppToolsPicker({ app, value, onChange }: { app: HarnessApp; value: stri
   )
 }
 
-function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: HarnessApp[]; store: HarnessStore; onDone: () => void }) {
+function AccessEditor({ agent, apps, store, config, onDone }: { agent: AgentDTO; apps: HarnessApp[]; store: HarnessStore; config: HarnessConfig; onDone: () => void }) {
   const toast = useToast()
   const t = useT()
   const [access, setAccess] = React.useState(agent.access)
   const [folder, setFolder] = React.useState(tilde(agent.workdir))
   const [tools, setTools] = React.useState(agent.appTools)
   const [appId, setAppId] = React.useState(agent.app ?? "")
+  const [confirm, setConfirm] = React.useState(agent.confirm)
   const [busy, setBusy] = React.useState(false)
   const app = appId ? apps.find((a) => a.id === appId) : undefined
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
-    const ok = await store.setAccess(agent.id, { access, workdir: folder.trim() || null, app: appId || null, appTools: app?.mcp ? tools : [] })
+    const ok = (await store.setAccess(agent.id, { access, workdir: folder.trim() || null, app: appId || null, appTools: app?.mcp ? tools : [] })) && (confirm === agent.confirm || (await store.setConfirm(agent.id, confirm)))
     setBusy(false)
     if (ok) {
       toast({ title: t("Akses {name} disimpan", { name: agent.name }), description: `${t(ACCESS[access].label)}${access !== "web" && folder.trim() ? ` · ${folder.trim()}` : ""}`, tone: "success" })
@@ -428,6 +429,19 @@ function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: H
         {access !== "web" && !folder.trim() && " " + t("Tanpa folder, agent bekerja di folder kosong miliknya sendiri.")}
         {access === "write" && " " + t("Dua agent tidak akan menulis ke folder yang sama bersamaan.")}
       </p>
+      {access === "write" && (
+        <label className="flex items-start gap-3 sm:col-span-2">
+          <Switch checked={confirm} onCheckedChange={setConfirm} className="mt-0.5" />
+          <span className="grid gap-0.5">
+            <span className="text-sm">{t("Tanya dulu sebelum mengubah file")}</span>
+            <span className="text-xs text-muted-foreground">
+              {config.provider === "codex"
+                ? t("Dengan ChatGPT (Codex), agent yang wajib bertanya hanya diberi akses baca dan menuliskan usulan perubahan, karena Codex belum punya cara bertanya yang aman.")
+                : t("Setiap perubahan muncul sebagai kartu di chat dengan tombol Izinkan / Tolak. Tidak dijawab 30 menit = ditolak.")}
+            </span>
+          </span>
+        </label>
+      )}
       {apps.length > 0 && (
         <div className="grid gap-1.5 sm:col-span-2 sm:grid-cols-[180px_1fr] sm:items-center sm:gap-3">
           <Label htmlFor={`app-${agent.id}`}>{t("Aplikasi terhubung")}</Label>
@@ -645,6 +659,11 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
                   </span>
                   <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs">
                     <Badge variant={a.access === "write" ? "highlight" : a.access === "read" ? "soft" : "secondary"}>{t(ACCESS[a.access].label)}</Badge>
+                    {a.access === "write" && a.confirm && (
+                      <Badge variant="outline" className="shrink-0" title={t("Tanya dulu sebelum mengubah file")}>
+                        {t("tanya dulu")}
+                      </Badge>
+                    )}
                     {a.access !== "web" && <span className="truncate font-mono text-muted-foreground">{a.workdir ? tilde(a.workdir) : t("folder kosong")}</span>}
                     {a.appTools.length > 0 && <Badge variant="outline" className="shrink-0">{a.appTools.length} tool {apps.find((x) => x.id === a.app)?.name ?? a.app}</Badge>}
                   </span>
@@ -689,7 +708,7 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
                 </div>
               </div>
               {memFor === a.id && <MemoryEditor agent={a} store={store} enabled={config.memory} />}
-              {editing === a.id && <AccessEditor key={`${a.access}:${a.workdir}:${a.appTools.join()}`} agent={a} apps={apps} store={store} onDone={() => setEditing(null)} />}
+              {editing === a.id && <AccessEditor key={`${a.access}:${a.workdir}:${a.appTools.join()}:${a.confirm}`} agent={a} apps={apps} store={store} config={config} onDone={() => setEditing(null)} />}
             </li>
           )
         })}

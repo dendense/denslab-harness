@@ -5,7 +5,7 @@ import * as React from "react"
 
 import type { MemoryKind, MemoryRow } from "@/lib/memory"
 import { OfficeWorld } from "@/lib/office/world"
-import type { AgentDTO, HarnessEvent, MessageDTO, Snapshot, TaskDTO, UsageDTO } from "@/lib/types"
+import type { AgentDTO, ApprovalDTO, HarnessEvent, MessageDTO, Snapshot, TaskDTO, UsageDTO } from "@/lib/types"
 
 export type Conn = "connecting" | "live" | "offline"
 
@@ -25,16 +25,20 @@ export class HarnessStore {
   messages: MessageDTO[] = []
   usage: UsageDTO = { runsToday: 0, tokensToday: 0, costToday: 0, limits: {} }
   activity = new Map<number, string>()
+  /** Permintaan izin menulis yang masih menunggu (docs/KONFIRMASI.md). */
+  approvals: ApprovalDTO[] = []
   conn: Conn = "connecting"
   ready = false
   world = new OfficeWorld()
   private onLocked: (() => void) | null = null
   private onError: ((text: string) => void) | null = null
   private onTaskEnd: ((t: TaskDTO) => void) | null = null
-  setHandlers(h: { onLocked: () => void; onError: (text: string) => void; onTaskEnd?: (t: TaskDTO) => void }) {
+  private onApproval: ((a: ApprovalDTO) => void) | null = null
+  setHandlers(h: { onLocked: () => void; onError: (text: string) => void; onTaskEnd?: (t: TaskDTO) => void; onApproval?: (a: ApprovalDTO) => void }) {
     this.onLocked = h.onLocked
     this.onError = h.onError
     this.onTaskEnd = h.onTaskEnd ?? null
+    this.onApproval = h.onApproval ?? null
   }
 
   private version = 0
@@ -64,6 +68,7 @@ export class HarnessStore {
       this.tasks = s.tasks
       this.messages = s.messages
       this.usage = s.usage
+      this.approvals = s.approvals ?? []
       this.conn = "live"
       this.ready = true
       this.emit()
@@ -138,6 +143,12 @@ export class HarnessStore {
       case "usage":
         this.usage = e.usage
         break
+      case "approval": {
+        const rest = this.approvals.filter((a) => a.id !== e.approval.id)
+        this.approvals = e.approval.status === "pending" ? [...rest, e.approval] : rest
+        if (e.approval.status === "pending") queueMicrotask(() => this.onApproval?.(e.approval))
+        break
+      }
     }
     this.conn = "live"
     this.emit()
@@ -185,6 +196,16 @@ export class HarnessStore {
   }
   deleteMemory(id: number) {
     return this.act(`/api/memories/${id}`, "DELETE")
+  }
+  approvalsFor(taskId: number) {
+    return this.approvals.filter((a) => a.taskId === taskId)
+  }
+  /** allow_all = izinkan ini dan semua permintaan berikutnya di tugas yang sama. */
+  decideApproval(id: number, decision: "allow" | "deny" | "allow_all", note?: string) {
+    return this.act(`/api/approvals/${id}`, "POST", { decision, note })
+  }
+  setConfirm(agentId: string, confirm: boolean) {
+    return this.act(`/api/agents/${agentId}`, "PATCH", { confirm })
   }
   setModel(agentId: string, model: string | null) {
     return this.act(`/api/agents/${agentId}`, "PATCH", { model })

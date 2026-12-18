@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowUpIcon, FileDiffIcon, ListTodoIcon, MessageSquarePlusIcon, PanelRightCloseIcon, PanelRightOpenIcon, SquareIcon } from "lucide-react"
+import { ArrowUpIcon, FileDiffIcon, ShieldQuestionIcon, ListTodoIcon, MessageSquarePlusIcon, PanelRightCloseIcon, PanelRightOpenIcon, SquareIcon } from "lucide-react"
 import * as React from "react"
 
 import { Portrait } from "@/components/office/office-canvas"
@@ -13,7 +13,7 @@ import { useT } from "@/lib/client/i18n"
 import { stripDelegation } from "@/lib/delegation"
 import { stripMemory } from "@/lib/memory"
 import { k } from "@/lib/i18n"
-import type { MessageDTO, TaskDTO } from "@/lib/types"
+import type { ApprovalDTO, MessageDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 type Filter = "all" | "active" | "done"
@@ -254,6 +254,7 @@ function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
             </ul>
           </details>
         )}
+        {cur?.status === "running" && store.approvalsFor(cur.id).map((ap) => <ApprovalCard key={ap.id} approval={ap} agentName={a?.name ?? "Agent"} store={store} />)}
         {cur?.status === "running" && (
           <Button variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs text-muted-foreground" onClick={() => store.stop(cur.id)}>
             <SquareIcon className="size-3" />
@@ -262,6 +263,74 @@ function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
         )}
       </div>
     </li>
+  )
+}
+
+/** Permintaan agent mengubah file: pengguna mengizinkan atau menolak (docs/KONFIRMASI.md). */
+function ApprovalCard({ approval: ap, agentName, store }: { approval: ApprovalDTO; agentName: string; store: HarnessStore }) {
+  const t = useT()
+  const [busy, setBusy] = React.useState(false)
+  const [denying, setDenying] = React.useState(false)
+  const [note, setNote] = React.useState("")
+  const decide = async (d: "allow" | "deny" | "allow_all") => {
+    setBusy(true)
+    await store.decideApproval(ap.id, d, d === "deny" ? note.trim() || undefined : undefined)
+    setBusy(false)
+  }
+  const verb = ap.tool === "Write" ? (ap.preview.startsWith("(file baru)") ? t("membuat") : t("menimpa")) : t("mengubah")
+  return (
+    <div role="group" aria-label={t("Izin untuk {path}", { path: ap.path ?? ap.tool })} className="mt-2 grid gap-2 rounded-2xl bg-warning/10 p-3 ring-1 ring-warning/40">
+      <div className="flex items-start gap-2 text-[13px]">
+        <ShieldQuestionIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+        <span className="min-w-0">
+          {t("{name} mau {verb}", { name: agentName, verb })} <code className="font-mono text-[12px] [overflow-wrap:anywhere]">{ap.path ?? ap.tool}</code>
+        </span>
+      </div>
+      <pre className="max-h-48 overflow-auto rounded-xl bg-background/70 p-2 font-mono text-[11.5px] leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {ap.preview.split("\n").map((l, i) => (
+          <span key={i} className={cn("block", l.startsWith("+ ") && "text-success", l.startsWith("- ") && "text-destructive")}>
+            {l || " "}
+          </span>
+        ))}
+      </pre>
+      {denying ? (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void decide("deny")
+          }}
+        >
+          <input
+            autoFocus
+            value={note}
+            maxLength={300}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder={t("Alasan (opsional), dibaca agent")}
+            aria-label={t("Alasan menolak")}
+            className="h-8 min-w-[10rem] flex-1 rounded-full bg-background px-3 text-xs ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <Button type="submit" size="sm" variant="destructive" disabled={busy}>
+            {t("Tolak")}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setDenying(false)}>
+            {t("Batal")}
+          </Button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={busy} onClick={() => decide("allow")}>
+            {t("Izinkan")}
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setDenying(true)}>
+            {t("Tolak")}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide("allow_all")} title={t("Izinkan ini dan semua perubahan berikutnya di tugas ini")}>
+            {t("Izinkan semua di tugas ini")}
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 

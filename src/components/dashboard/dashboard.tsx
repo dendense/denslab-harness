@@ -19,7 +19,7 @@ import { HarnessStore, useStore } from "@/lib/client/harness-store"
 import { useT } from "@/lib/client/i18n"
 import { browserNotify } from "@/lib/client/notify"
 import { MODES, PROVIDERS, type HarnessApp, type HarnessConfig } from "@/lib/config"
-import type { TaskDTO } from "@/lib/types"
+import type { ApprovalDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 import { AppFrame, OfficeView } from "./center-panel"
@@ -103,10 +103,20 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
     },
     [store, toast, t],
   )
+  // Agent menunggu izin mengubah file: kabari bila panel tidak sedang dilihat atau chat tertutup.
+  const onApproval = React.useCallback(
+    (a: ApprovalDTO) => {
+      const title = t("{who} minta izin", { who: store.agent(a.agentId)?.name ?? "Agent" })
+      const body = t("Mau mengubah {path}. Buka chat untuk mengizinkan atau menolak.", { path: a.path ?? a.tool })
+      if (document.visibilityState === "hidden" && browserNotify(title, body, `approval-${a.id}`)) return
+      toast({ title, description: body })
+    },
+    [store, toast, t],
+  )
   React.useEffect(() => {
-    store.setHandlers({ onLocked: lockIdle, onError: (text) => toast({ title: t(text), tone: "error" }), onTaskEnd })
+    store.setHandlers({ onLocked: lockIdle, onError: (text) => toast({ title: t(text), tone: "error" }), onTaskEnd, onApproval })
     return store.connect()
-  }, [store, lockIdle, toast, onTaskEnd, t])
+  }, [store, lockIdle, toast, onTaskEnd, onApproval, t])
 
   const [view, setView] = React.useState<View>("office")
   const [visited, setVisited] = React.useState<Set<View>>(() => new Set(["office"]))

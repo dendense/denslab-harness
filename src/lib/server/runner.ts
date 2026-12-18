@@ -649,6 +649,7 @@ function onApproval(a: ApprovalDTO) {
     return
   }
   w.note(a.status === "allowed" ? "izin diberikan" : "izin ditolak", [a.path, a.note].filter(Boolean).join(" · "))
+  publish({ type: "activity", taskId: a.taskId, label: a.status === "allowed" ? L("diizinkan: {path}", { path: a.path ?? a.tool }) : L("ditolak: {path}", { path: a.path ?? a.tool }) })
   if (!pendingApprovals().some((x) => x.taskId === a.taskId)) w.resume()
 }
 
