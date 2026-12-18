@@ -2,6 +2,8 @@
 // Dijaga lengkap oleh test/i18n.test.ts.
 export const EN: Record<string, string> = {
   // Model per agent.
+  "berbayar": "paid",
+  "pakai limit AI": "uses AI limit",
   "Bawaan ({model})": "Default ({model})",
   "Model {name}": "Model for {name}",
   "Model {name}: {model}": "{name} now uses {model}",

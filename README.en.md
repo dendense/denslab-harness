@@ -11,7 +11,7 @@ An orchestrator splits the work, Claude Code / Codex agents do it on your own Ma
 [![Node](https://img.shields.io/badge/Node-24-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/node%3Asqlite-local-003b57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![macOS](https://img.shields.io/badge/macOS-launchd-111111?logo=apple&logoColor=white)](#-background-service-mac)
-[![Tests](https://img.shields.io/badge/tests-50%20passing-2ea44f)](#-commands)
+[![Tests](https://img.shields.io/badge/tests-55%20passing-2ea44f)](#-commands)
 
 [🇮🇩 Bahasa Indonesia](README.md) · **🇬🇧 English**
 
@@ -45,6 +45,7 @@ An orchestrator splits the work, Claude Code / Codex agents do it on your own Ma
 | 📊 **Account limits** | Remaining 5-hour and weekly limits, as reported by the CLI. When a limit runs out, tasks stay queued and start on their own after the reset. |
 | 🧩 **Skill library** | Write your own skills or import `SKILL.md` from `~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills` and Claude Code plugins. |
 | 🪨 **Terse team reports** | Agent-to-agent reports are written Caveman-style to save tokens; the summary for you stays in plain language. |
+| ⌨️ **CLI-Anything-style CLIs** | Apps without MCP can get a CLI (`--json`, `describe`, `SKILL.md`) bridged by `scripts/cli-bridge.mjs`: agents still get no shell, paid tools are capped at 1 call per task. Example: [`clis/cli-anything-rin`](clis/cli-anything-rin/SKILL.md) for Rin Studio. |
 | 🔌 **App tools (MCP)** | Apps can expose an MCP server; agents only use the tools you tick, always through `scripts/mcp-guard.mjs`. |
 | 🧾 **Runs & logs** | Every run keeps its prompt, tools, changed files and raw log. |
 | 🔔 **Notifications** | A toast when chat is collapsed, a browser notification when the tab is in the background, the task count in the tab title. |

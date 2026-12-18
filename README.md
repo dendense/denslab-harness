@@ -11,7 +11,7 @@ Orchestrator membagi tugas, agent Claude Code / Codex mengerjakannya di Mac-mu s
 [![Node](https://img.shields.io/badge/Node-24-5fa04e?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![SQLite](https://img.shields.io/badge/node%3Asqlite-local-003b57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![macOS](https://img.shields.io/badge/macOS-launchd-111111?logo=apple&logoColor=white)](#-layanan-latar-mac)
-[![Tests](https://img.shields.io/badge/tests-50%20passing-2ea44f)](#-perintah)
+[![Tests](https://img.shields.io/badge/tests-55%20passing-2ea44f)](#-perintah)
 
 **🇮🇩 Bahasa Indonesia** · [🇬🇧 English](README.en.md)
 
@@ -45,6 +45,7 @@ Orchestrator membagi tugas, agent Claude Code / Codex mengerjakannya di Mac-mu s
 | 📊 **Limit akun** | Sisa limit 5 jam & mingguan dari laporan CLI. Saat habis, tugas tetap antre dan jalan otomatis setelah reset. |
 | 🧩 **Pustaka skill** | Tulis skill sendiri atau impor `SKILL.md` dari `~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills`, dan plugin Claude Code. |
 | 🪨 **Laporan tim ringkas** | Laporan antar-agent ditulis gaya Caveman untuk menghemat token; rangkuman untukmu tetap bahasa biasa. |
+| ⌨️ **CLI bergaya CLI-Anything** | Aplikasi tanpa MCP bisa diberi CLI (`--json`, `describe`, `SKILL.md`) yang dijembatani `scripts/cli-bridge.mjs`: agent tetap tanpa shell, tool berbayar dibatasi 1 panggilan per tugas. Contoh: [`clis/cli-anything-rin`](clis/cli-anything-rin/SKILL.md) untuk Rin Studio. |
 | 🔌 **Tool aplikasi (MCP)** | Aplikasi bisa membuka server MCP; agent hanya memakai tool yang dicentang, selalu lewat `scripts/mcp-guard.mjs`. |
 | 🧾 **Runs & logs** | Setiap run menyimpan prompt, tool, file yang diubah, dan log mentah. |
 | 🔔 **Notifikasi** | Toast saat chat dilipat, notifikasi browser saat tab tidak aktif, jumlah tugas di judul tab. |

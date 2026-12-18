@@ -44,7 +44,7 @@ const SKILLS = [
 
 function Field({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-1.5">
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -373,6 +373,9 @@ function AppToolsPicker({ app, value, onChange }: { app: HarnessApp; value: stri
               <span className="min-w-0">
                 <span className="font-mono">{t.name}</span>
                 {t.blocked && <span className="ml-1 text-destructive">{tr("diblokir")}</span>}
+                {/* Tanda biaya dari jembatan CLI (scripts/cli-bridge.mjs). */}
+                {t.description.startsWith("[PAID") && <span className="ml-1 text-destructive">{tr("berbayar")}</span>}
+                {t.description.startsWith("[Uses the AI") && <span className="ml-1 text-muted-foreground">{tr("pakai limit AI")}</span>}
                 {g && <span className="block text-muted-foreground">{tr("penjaga")}: {g}</span>}
               </span>
             </label>
@@ -511,14 +514,14 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
 
   return (
     <div className="grid gap-6">
-      <ul className="grid gap-2">
+      <ul className="grid grid-cols-1 gap-2">
         {store.agents.map((a) => {
           const status = agentStatus(store, a)
           return (
-            <li key={a.id} className="grid gap-3 rounded-2xl bg-surface p-3 ring-1 ring-border/70">
-              <div className="flex items-center gap-3">
-                <Portrait agent={a} className="size-10" />
-                <span className="min-w-0 flex-1">
+            <li key={a.id} className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl bg-surface p-3 ring-1 ring-border/70">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Portrait agent={a} className="size-10 shrink-0" />
+                <span className="min-w-[11rem] flex-1 basis-0">
                   <span className="flex flex-wrap items-center gap-2">
                     <b className="text-sm">{a.name}</b>
                     <StatusDot status={status} />
@@ -532,40 +535,44 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
                   <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs">
                     <Badge variant={a.access === "write" ? "highlight" : a.access === "read" ? "soft" : "secondary"}>{t(ACCESS[a.access].label)}</Badge>
                     {a.access !== "web" && <span className="truncate font-mono text-muted-foreground">{a.workdir ? tilde(a.workdir) : t("folder kosong")}</span>}
-                  {a.appTools.length > 0 && <Badge variant="outline" className="shrink-0">{a.appTools.length} tool {apps.find((x) => x.id === a.app)?.name ?? a.app}</Badge>}
+                    {a.appTools.length > 0 && <Badge variant="outline" className="shrink-0">{a.appTools.length} tool {apps.find((x) => x.id === a.app)?.name ?? a.app}</Badge>}
                   </span>
                 </span>
-                <ModelSelect
-                  id={`model-${a.id}`}
-                  size="sm"
-                  className="w-auto max-w-[200px] shrink-0"
-                  label={t("Model {name}", { name: a.name })}
-                  config={config}
-                  value={a.model}
-                  onChange={async (m) => {
-                    if (await store.setModel(a.id, m)) toast({ title: t("Model {name}: {model}", { name: a.name, model: modelName(config.provider, agentModel(m, config).id) }), description: m ? undefined : t("Ikut model bawaan."), tone: "success" })
-                  }}
-                />
-                <Button variant="ghost" size="icon-sm" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} aria-label={t("Akses & folder {name}", { name: a.name })} title={t("Akses & folder")}>
-                  <FolderCogIcon />
-                </Button>
-                {a.kind !== "orchestrator" && (
-                  <Button variant="ghost" size="icon-sm" onClick={() => store.setPaused(a.id, !a.paused)} aria-label={a.paused ? t("Lanjutkan {name}", { name: a.name }) : t("Jeda {name}", { name: a.name })} title={a.paused ? t("Lanjutkan") : t("Jeda (tugas baru menunggu)")}>
-                    {a.paused ? <PlayIcon /> : <PauseIcon />}
+                <div className="ml-auto flex shrink-0 items-center gap-1">
+                  <ModelSelect
+                    id={`model-${a.id}`}
+                    size="sm"
+                    className="mr-1 w-[8.5rem]"
+                    label={t("Model {name}", { name: a.name })}
+                    config={config}
+                    value={a.model}
+                    onChange={async (m) => {
+                      if (await store.setModel(a.id, m)) toast({ title: t("Model {name}: {model}", { name: a.name, model: modelName(config.provider, agentModel(m, config).id) }), description: m ? undefined : t("Ikut model bawaan."), tone: "success" })
+                    }}
+                  />
+                  <Button variant="ghost" size="icon-sm" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} aria-label={t("Akses & folder {name}", { name: a.name })} title={t("Akses & folder")}>
+                    <FolderCogIcon />
                   </Button>
-                )}
-                {a.kind !== "orchestrator" && (
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    disabled={status === "working"}
-                    onClick={async () => (await store.removeAgent(a.id)) && toast({ title: t("{name} dihapus", { name: a.name }) })}
-                    aria-label={t("Hapus {name}", { name: a.name })}
-                    title={status === "working" ? t("Masih bekerja") : t("Hapus")}
-                  >
-                    <Trash2Icon />
-                  </Button>
-                )}
+                  {/* Orchestrator tak bisa dijeda/dihapus: ruang kosong agar pilihan model tetap sejajar. */}
+                  {a.kind === "orchestrator" && <span aria-hidden className="w-[4.25rem]" />}
+                  {a.kind !== "orchestrator" && (
+                    <Button variant="ghost" size="icon-sm" onClick={() => store.setPaused(a.id, !a.paused)} aria-label={a.paused ? t("Lanjutkan {name}", { name: a.name }) : t("Jeda {name}", { name: a.name })} title={a.paused ? t("Lanjutkan") : t("Jeda (tugas baru menunggu)")}>
+                      {a.paused ? <PlayIcon /> : <PauseIcon />}
+                    </Button>
+                  )}
+                  {a.kind !== "orchestrator" && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={status === "working"}
+                      onClick={async () => (await store.removeAgent(a.id)) && toast({ title: t("{name} dihapus", { name: a.name }) })}
+                      aria-label={t("Hapus {name}", { name: a.name })}
+                      title={status === "working" ? t("Masih bekerja") : t("Hapus")}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  )}
+                </div>
               </div>
               {editing === a.id && <AccessEditor key={`${a.access}:${a.workdir}:${a.appTools.join()}`} agent={a} apps={apps} store={store} onDone={() => setEditing(null)} />}
             </li>
