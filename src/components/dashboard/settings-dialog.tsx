@@ -1,6 +1,6 @@
 "use client"
 
-import { FolderCogIcon, LoaderCircleIcon, PauseIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { BrainIcon, FolderCogIcon, LoaderCircleIcon, PauseIcon, PinIcon, PinOffIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
@@ -22,6 +22,7 @@ import { useLang, useLocale, useT } from "@/lib/client/i18n"
 import { askNotify, notifyPermission, type NotifyPermission } from "@/lib/client/notify"
 import { MODES, PASSWORD_MIN, PROVIDERS, agentModel, modelName, START_COMMANDS, appId, joinCommand, splitCommand, type HarnessApp, type HarnessConfig, type ModeId, type ProviderId } from "@/lib/config"
 import { k, type Lang } from "@/lib/i18n"
+import { MEMORY_KINDS, MEMORY_PER_AGENT, MEMORY_TEXT_MAX, TEAM, type MemoryKind, type MemoryRow } from "@/lib/memory"
 import type { AgentDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -273,6 +274,14 @@ function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: 
           {t("Hasil kerja anggota tim dibaca {name}, bukan kamu, jadi ditulis tanpa basa-basi untuk menghemat token. Rangkuman akhir {name} untukmu tetap bahasa biasa. Isi gayanya dari skill caveman (pustaka atau ~/.claude/skills), atau teks bawaan bila tidak ada.", { name: c.orch })}
         </span>
       </section>
+      <section className="grid gap-2">
+        <h3 className="text-sm font-bold">{t("Memory agent")}</h3>
+        <label className="flex items-center gap-3">
+          <Switch checked={c.memory} onCheckedChange={(v) => set("memory", v)} />
+          <span className="text-sm">{t("Agent mengingat fakta, preferensimu, dan pelajaran antartugas")}</span>
+        </label>
+        <span className="text-xs text-muted-foreground">{t("Tanpa panggilan AI tambahan: agent menulis memory di akhir jawabannya, dan tiap tugas hanya membawa maks 6 baris (900 karakter). Lihat dan ubah per agent lewat tombol Memory di tab Agents.")}</span>
+      </section>
       <NotifySection />
       <section className="grid gap-3">
         <h3 className="text-sm font-bold">{t("Ganti password")}</h3>
@@ -478,6 +487,107 @@ function ModelSelect({ id, config, value, onChange, size = "default", className,
   )
 }
 
+/* ---------- memory per agent (Tahap 8a) ---------- */
+const KIND_LABEL: Record<MemoryKind, string> = { fact: k("fakta"), pref: k("preferensi"), lesson: k("pelajaran") }
+
+function MemoryList({ owner, title, store }: { owner: string; title: string; store: HarnessStore }) {
+  const t = useT()
+  const [rows, setRows] = React.useState<MemoryRow[] | null>(null)
+  const [kind, setKind] = React.useState<MemoryKind>("pref")
+  const [text, setText] = React.useState("")
+  const [busy, setBusy] = React.useState(false)
+  const load = React.useCallback(async () => setRows((await store.memories(owner)) ?? []), [store, owner])
+  React.useEffect(() => {
+    let live = true
+    store.memories(owner).then((r) => live && setRows(r ?? []))
+    return () => {
+      live = false
+    }
+  }, [store, owner])
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault()
+    if (!text.trim()) return
+    setBusy(true)
+    if (await store.addMemory(owner, { kind, text: text.trim() })) setText("")
+    setBusy(false)
+    void load()
+  }
+
+  return (
+    <div className="grid gap-2">
+      <h4 className="text-xs font-bold text-muted-foreground">
+        {title} {rows && <span className="font-normal">· {rows.length}/{MEMORY_PER_AGENT}</span>}
+      </h4>
+      {rows === null ? (
+        <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" />
+      ) : rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{t("Belum ada memory.")}</p>
+      ) : (
+        <ul className="grid gap-1">
+          {rows.map((m) => (
+            <li key={m.id} className="flex items-start gap-2 rounded-lg bg-background/60 px-2 py-1.5 text-xs">
+              <Badge variant={m.kind === "pref" ? "soft" : m.kind === "lesson" ? "highlight" : "secondary"} className="shrink-0">
+                {t(KIND_LABEL[m.kind])}
+              </Badge>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{m.text}</span>
+              <span className="shrink-0 text-muted-foreground" title={t("Berapa kali dipakai")}>
+                ×{m.uses}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-sm" className="size-6"
+                aria-pressed={m.pinned}
+                aria-label={m.pinned ? t("Lepas pin") : t("Pin (selalu diingat)")}
+                title={m.pinned ? t("Lepas pin") : t("Pin (selalu diingat)")}
+                onClick={async () => (await store.patchMemory(m.id, { pinned: !m.pinned })) && load()}
+              >
+                {m.pinned ? <PinOffIcon /> : <PinIcon />}
+              </Button>
+              <Button variant="ghost" size="icon-sm" className="size-6" aria-label={t("Hapus memory")} title={t("Hapus memory")} onClick={async () => (await store.deleteMemory(m.id)) && load()}>
+                <Trash2Icon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add} className="flex flex-wrap items-center gap-2">
+        <Select value={kind} onValueChange={(v) => setKind(v as MemoryKind)}>
+          <SelectTrigger size="sm" className="w-[8.5rem]" aria-label={t("Jenis memory")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {MEMORY_KINDS.map((x) => (
+              <SelectItem key={x} value={x}>
+                {t(KIND_LABEL[x])}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input className="h-8 min-w-[12rem] flex-1 text-xs" value={text} maxLength={MEMORY_TEXT_MAX} onChange={(e) => setText(e.target.value)} placeholder={t("mis. pengguna mau laporan tanpa basa-basi")} aria-label={t("Teks memory")} />
+        <Button type="submit" size="sm" variant="outline" disabled={!text.trim() || busy}>
+          {busy ? <LoaderCircleIcon className="animate-spin" /> : <PlusIcon />}
+          {t("Tambah")}
+        </Button>
+      </form>
+    </div>
+  )
+}
+
+function MemoryEditor({ agent, store, enabled }: { agent: AgentDTO; store: HarnessStore; enabled: boolean }) {
+  const t = useT()
+  return (
+    <div className="grid gap-4 border-t border-border/70 pt-3">
+      <p className="text-xs text-muted-foreground">
+        {t("Agent menulis memory sendiri di akhir jawaban (maks 3 per tugas) dan membaca maks 6 yang paling relevan di tiap tugas. Yang dipin selalu didahulukan.")}
+        {!enabled && " " + t("Memory agent sedang mati di tab Settings.")}
+      </p>
+      <MemoryList owner={agent.id} title={t("Memory {name}", { name: agent.name })} store={store} />
+      {agent.kind === "orchestrator" && <MemoryList owner={TEAM} title={t("Memory tim (dibaca semua agent)")} store={store} />}
+    </div>
+  )
+}
+
 function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: HarnessApp[]; config: HarnessConfig }) {
   useStore(store)
   const toast = useToast()
@@ -485,6 +595,7 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
   const [f, setF] = React.useState({ name: "", role: "", skills: "", shirt: SHIRTS[0], access: "web" as AgentDTO["access"], workdir: "", model: null as string | null })
   const [busy, setBusy] = React.useState(false)
   const [editing, setEditing] = React.useState<string | null>(null)
+  const [memFor, setMemFor] = React.useState<string | null>(null)
   const taken = new Set(store.agents.map((a) => a.sprite.desk))
   const free = 8 - [...taken].filter((d) => d !== "orch").length
   const nameTaken = store.agents.some((a) => a.name.toLowerCase() === f.name.trim().toLowerCase())
@@ -553,6 +664,9 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
                   <Button variant="ghost" size="icon-sm" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} aria-label={t("Akses & folder {name}", { name: a.name })} title={t("Akses & folder")}>
                     <FolderCogIcon />
                   </Button>
+                  <Button variant="ghost" size="icon-sm" aria-expanded={memFor === a.id} onClick={() => setMemFor(memFor === a.id ? null : a.id)} aria-label={t("Memory {name}", { name: a.name })} title={t("Memory")}>
+                    <BrainIcon />
+                  </Button>
                   {/* Orchestrator tak bisa dijeda/dihapus: ruang kosong agar pilihan model tetap sejajar. */}
                   {a.kind === "orchestrator" && <span aria-hidden className="w-[4.25rem]" />}
                   {a.kind !== "orchestrator" && (
@@ -574,6 +688,7 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
                   )}
                 </div>
               </div>
+              {memFor === a.id && <MemoryEditor agent={a} store={store} enabled={config.memory} />}
               {editing === a.id && <AccessEditor key={`${a.access}:${a.workdir}:${a.appTools.join()}`} agent={a} apps={apps} store={store} onDone={() => setEditing(null)} />}
             </li>
           )

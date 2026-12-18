@@ -3,6 +3,7 @@
 // State dashboard di browser: snapshot + event SSE dari /api/events, plus aksi ke API.
 import * as React from "react"
 
+import type { MemoryKind, MemoryRow } from "@/lib/memory"
 import { OfficeWorld } from "@/lib/office/world"
 import type { AgentDTO, HarnessEvent, MessageDTO, Snapshot, TaskDTO, UsageDTO } from "@/lib/types"
 
@@ -170,6 +171,20 @@ export class HarnessStore {
   }
   removeAgent(agentId: string) {
     return this.act(`/api/agents/${agentId}`, "DELETE")
+  }
+  /* Memory agent (Tahap 8a). agentId "team" = memory bersama tim. */
+  async memories(agentId: string): Promise<MemoryRow[] | null> {
+    const d = await this.act(`/api/memories?agent=${encodeURIComponent(agentId)}`, "GET")
+    return d ? (d.memories as MemoryRow[]) : null
+  }
+  addMemory(agentId: string, m: { kind: MemoryKind; text: string }) {
+    return this.act("/api/memories", "POST", { agent: agentId, ...m })
+  }
+  patchMemory(id: number, patch: { pinned?: boolean }) {
+    return this.act(`/api/memories/${id}`, "PATCH", patch)
+  }
+  deleteMemory(id: number) {
+    return this.act(`/api/memories/${id}`, "DELETE")
   }
   setModel(agentId: string, model: string | null) {
     return this.act(`/api/agents/${agentId}`, "PATCH", { model })
