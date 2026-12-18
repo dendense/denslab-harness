@@ -42,6 +42,7 @@ An orchestrator splits the work, Claude Code / Codex agents do it on your own Ma
 | 🧠 **Model per agent** | Each agent can have its own model, e.g. Opus for the orchestrator that plans and hands out work, Sonnet for Kode, and the default model for the rest. Set it in **Settings → Agents**. |
 | 📝 **Memory per agent** | Agents remember facts, your preferences and lessons across tasks with no extra AI calls (max 6 lines per task). View, pin, delete or add them with the **Memory** button in **Settings → Agents**. |
 | 📓 **Progress to Obsidian** | The harness writes a project note and a daily log to your Obsidian vault from task data, with no tokens. Your text outside the harness markers is never changed. Set it in **Settings → Server**. |
+| ✋ **Ask before writing** | Read-write agents ask before changing a file: a card in the chat shows the change with **Allow**, **Deny** (with a reason) or **Allow all in this task**. Set it per agent in **Settings → Agents → Access & folder**. |
 | 🕹 **Pixel office** | Every agent has a desk; status, work bubbles and the queue show live on the canvas. |
 | 🌐 **EN / ID** | One switch in **Settings** changes the panel language, server messages and the language agents answer in. Applies immediately. |
 | 📊 **Account limits** | Remaining 5-hour and weekly limits, as reported by the CLI. When a limit runs out, tasks stay queued and start on their own after the reset. |
@@ -178,7 +179,7 @@ Access is set per agent in **Settings → Agents**: *Web only*, *Read files* or 
 - [x] EN / ID language
 - [x] Stage 8a: per-agent memory
 - [x] Stage 8b: progress to Obsidian
-- [ ] Confirmation before an agent writes
+- [x] Confirmation before an agent writes (Claude; Codex falls back to read access)
 - [ ] Stages 8–9: VPS mode over Tailscale
 
 <div align="center"><sub>Built to run on your own Mac, with your own AI account.</sub></div>

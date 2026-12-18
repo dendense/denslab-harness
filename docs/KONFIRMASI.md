@@ -1,7 +1,7 @@
 # Konfirmasi sebelum agent menulis (rancangan)
 
 Ditulis 18 Des 2026. Menerapkan prinsip **P4** di CONCEPT.md: aksi berisiko diminta persetujuan Deny di
-chat, agent menunggu. Status: **disetujui Deny 18 Des 2026**; sedang spike (lihat "Hasil spike").
+chat, agent menunggu. Status: **selesai 18 Des 2026** (commit `c3118cb`, `a872c8b`, `74cdea4`), aktif di layanan 4900. Kode dan Rin: *Selalu tanya*.
 
 ## Masalah sekarang
 
@@ -126,8 +126,10 @@ CREATE TABLE approvals (
 1. ~~Spike Claude~~ dan 2. ~~spike Codex~~: selesai, lihat "Hasil spike".
 3. ~~Tabel + socket + `confirm-mcp.mjs` + endpoint keputusan + tes~~ → `c3118cb`.
 4. ~~Runner (jeda timeout, status menunggu) + argumen CLI + tes~~ → selesai; diuji nyata dengan Haiku di server uji (izinkan, tolak dengan alasan, izinkan semua). **Jangan build/restart layanan 4900 sebelum langkah 5**: agent Baca-tulis bawaannya *Selalu tanya*, dan tanpa kartu di panel permintaannya hanya bisa kedaluwarsa (tulis gagal).
-5. UI kartu, notifikasi, pengaturan per agent, i18n → uji Haiku → commit.
-6. Build, restart layanan, README.
+5. ~~UI kartu, notifikasi, pengaturan per agent, i18n~~ → `74cdea4`; diuji di browser (kartu, tolak dengan alasan, saklar per agent).
+6. ~~Build, restart layanan, README~~ → selesai.
+
+Belum dikerjakan (kecil, opsional): sprite angkat tangan di kantor pixel; sekarang cukup label aktivitas "menunggu izinmu" dan toast/notifikasi.
 
 ## Hasil spike (18 Des 2026, Claude Code 2.1.332, codex-cli 0.174, model Haiku / gpt-6-luna)
 
