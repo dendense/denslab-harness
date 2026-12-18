@@ -87,6 +87,23 @@ export function getDb(): DatabaseSync {
   addColumn("tasks", "files", "TEXT NOT NULL DEFAULT '[]'")
   db.exec("CREATE INDEX IF NOT EXISTS tasks_parent ON tasks (parent_id)")
   addColumn("tasks", "attempts", "INTEGER NOT NULL DEFAULT 0")
+  // Memory per agent (Tahap 8a). agent_id 'team' = dibagi ke semua agent. Pencarian pakai skor kata kunci di JS
+  // (src/lib/memory.ts): maks 60 baris per agent, jadi tidak perlu FTS5 beserta trigger sinkronnya.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS memories (
+      id INTEGER PRIMARY KEY,
+      agent_id TEXT NOT NULL,
+      kind TEXT NOT NULL,              -- fact | pref | lesson
+      text TEXT NOT NULL,              -- maks 240 karakter, satu hal saja
+      norm TEXT NOT NULL,              -- huruf kecil tanpa tanda baca: untuk dedup
+      pinned INTEGER NOT NULL DEFAULT 0,
+      uses INTEGER NOT NULL DEFAULT 0, -- berapa kali disuntik
+      task_id INTEGER,                 -- asal
+      created_at INTEGER NOT NULL,
+      last_used INTEGER
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS memories_dedup ON memories (agent_id, norm);
+  `)
   recoverTasks(db)
   try {
     fs.chmodSync(file, 0o600)

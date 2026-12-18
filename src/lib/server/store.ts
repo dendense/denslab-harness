@@ -122,6 +122,7 @@ export function updateAgent(id: string, patch: { name?: string; paused?: boolean
 
 export function deleteAgent(id: string) {
   getDb().prepare("DELETE FROM agents WHERE id = ?").run(id)
+  getDb().prepare("DELETE FROM memories WHERE agent_id = ?").run(id)
   publish({ type: "agent.removed", id })
 }
 
