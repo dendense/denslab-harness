@@ -1,7 +1,7 @@
 # Konfirmasi sebelum agent menulis (rancangan)
 
 Ditulis 18 Des 2026. Menerapkan prinsip **P4** di CONCEPT.md: aksi berisiko diminta persetujuan Deny di
-chat, agent menunggu. Status: **rancangan, menunggu persetujuan Deny** (lihat "Keputusan untuk Deny").
+chat, agent menunggu. Status: **disetujui Deny 18 Des 2026**; sedang spike (lihat "Hasil spike").
 
 ## Masalah sekarang
 
@@ -122,15 +122,55 @@ CREATE TABLE approvals (
 
 ## Urutan kerja
 
-1. Uji coba (spike) Claude: tool izin minimal di folder sementara, catat format & batas waktu → catatan di
-   dokumen ini.
-2. Uji coba Codex hook. Hasilnya menentukan Codex ikut penuh atau pakai cadangan.
+1. ~~Spike Claude~~ dan 2. ~~spike Codex~~: selesai, lihat "Hasil spike".
 3. Tabel + endpoint + `confirm-mcp.mjs` + tes → commit.
 4. Runner (jeda timeout, status menunggu) + argumen CLI + tes → commit.
 5. UI kartu, notifikasi, pengaturan per agent, i18n → uji Haiku → commit.
 6. Build, restart layanan, README.
 
-## Keputusan untuk Deny
+## Hasil spike (18 Des 2026, Claude Code 2.1.332, codex-cli 0.174, model Haiku / gpt-6-luna)
+
+Skrip uji di scratchpad (tidak masuk repo): server MCP stdio 30 baris dengan satu tool `approve`, dan hook
+Codex `PreToolUse` yang mencatat stdin lalu menjawab.
+
+**Claude: lolos, dipakai penuh.**
+
+| Uji | Hasil |
+|---|---|
+| `--permission-prompts host --permission-prompt-tool mcp__harness__approve` + mode `default` | Jalan. Flag tersembunyi di `--help` tapi berfungsi. |
+| Input ke tool | `{tool_name, input, tool_use_id}`, mis. `Write` dengan `input.file_path` absolut dan `content` |
+| Jawab `{"behavior":"allow","updatedInput":input}` sebagai teks | File dibuat |
+| Jawab `{"behavior":"deny","message":…}` | File tidak dibuat; agent melapor ditolak dan tidak mencoba lagi; tercatat di `permission_denials` |
+| Tool menunggu 150 detik sebelum menjawab | Agent tetap menunggu, lalu lanjut |
+| `MCP_TOOL_TIMEOUT=20000`, jawaban 40 detik | Batas waktu dihormati; tool dianggap error, **file tidak dibuat (gagal-tertutup)**, agent mencoba memanggil lagi |
+| Read file di luar folder kerja | **Ikut sampai ke tool izin**; jadi tool wajib menolak otomatis semua selain Write/Edit di dalam folder |
+
+Konsekuensi: `MCP_TOOL_TIMEOUT` di env CLI diset 31 menit (di atas batas tunggu harness 30 menit), supaya
+penolakan otomatis harness selalu datang lebih dulu dan tidak ada percobaan ulang.
+
+**Codex: tidak dipakai; memakai cadangan (keputusan Deny no. 3).**
+
+| Uji | Hasil |
+|---|---|
+| Hook lewat `-c hooks.PreToolUse=[…]` dengan `--ignore-user-config` | **Tidak jalan** tanpa trust (dilewati diam-diam) |
+| Sama + `--dangerously-bypass-hook-trust` | Jalan; stdin berisi `tool_name` (`Bash`, `apply_patch`) dan `tool_input.command` |
+| Tolak setelah menunggu 120 detik | Dihormati, file tidak dibuat |
+| Hook `timeout=20`, jawaban 40 detik | **Gagal-terbuka: perintah tetap dijalankan dan file dibuat** |
+| Cara Codex menulis file | Lewat shell (`printf … > halo.txt`), bukan `apply_patch` |
+
+Alasan tidak dipakai: (1) gagal-terbuka saat hook kehabisan waktu atau error, (2) butuh flag
+`--dangerously-bypass-hook-trust`, (3) Codex menulis lewat shell, jadi harness harus menebak perintah mana
+yang menulis (`>`, `tee`, `python -c …`), dan tebakan itu bisa diakali. Jadi agent Codex dengan konfirmasi
+aktif berjalan dengan akses **Baca** dan menuliskan usulan perubahan; panel menjelaskannya. Bisa ditinjau
+lagi bila Codex menambah jalur persetujuan untuk `exec` yang gagal-tertutup.
+
+## Keputusan Deny (18 Des 2026)
+
+Semua usulan disetujui: (1) agent Baca-tulis yang sudah ada langsung *Selalu tanya*; (2) batas tunggu 30
+menit lalu otomatis tolak; (3) Codex memakai cadangan "akses Baca saja" bila hook tidak andal; (4) tugas
+dari orchestrator juga ditanya, dengan tombol "Izinkan semua untuk tugas ini".
+
+## Pertanyaan yang dulu diajukan
 
 1. **Bawaan untuk agent Baca-tulis yang sudah ada** (Kode, Rin): langsung *Selalu tanya*, atau tetap
    *Jangan tanya* dan dinyalakan sendiri per agent?
