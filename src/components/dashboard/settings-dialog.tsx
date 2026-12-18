@@ -83,7 +83,7 @@ export function SettingsDialog({
           <DialogDescription>{t("Pengaturan, agent, aplikasi, skill, riwayat dan server.")}</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => onTabChange(v as DialogTab)} className="flex min-h-0 flex-1 flex-col">
-          <div className="overflow-x-auto px-6">
+          <div className="shrink-0 overflow-x-auto overflow-y-hidden px-6">
             <TabsList variant="line">
               <TabsTrigger value="settings">Settings</TabsTrigger>
               <TabsTrigger value="agents">Agents</TabsTrigger>
