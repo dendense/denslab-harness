@@ -527,4 +527,6 @@ export const EN: Record<string, string> = {
   "Simpan dulu": "Save first",
   "Tulis sekarang": "Write now",
   "Simpan Obsidian": "Save Obsidian",
+  "Permintaan izin tidak ada": "Permission request not found",
+  "Permintaan izin sudah diputuskan": "Permission request was already decided",
 }

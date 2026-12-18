@@ -125,3 +125,19 @@ export type HarnessEvent =
   | { type: "delta"; id: number; text: string }
   | { type: "activity"; taskId: number; label: string }
   | { type: "usage"; usage: UsageDTO }
+  | { type: "approval"; approval: ApprovalDTO }
+
+/** Konfirmasi sebelum agent menulis (docs/KONFIRMASI.md). */
+export type ApprovalStatus = "pending" | "allowed" | "denied" | "expired"
+export interface ApprovalDTO {
+  id: number
+  taskId: number
+  agentId: string
+  tool: string
+  path: string | null
+  preview: string
+  status: ApprovalStatus
+  note: string | null
+  createdAt: number
+  decidedAt: number | null
+}

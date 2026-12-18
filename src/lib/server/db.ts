@@ -104,6 +104,23 @@ export function getDb(): DatabaseSync {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS memories_dedup ON memories (agent_id, norm);
   `)
+  // Konfirmasi sebelum agent menulis (docs/KONFIRMASI.md). agents.confirm: 1 = selalu tanya (bawaan).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS approvals (
+      id INTEGER PRIMARY KEY,
+      task_id INTEGER NOT NULL,
+      agent_id TEXT NOT NULL,
+      tool TEXT NOT NULL,              -- Write | Edit | MultiEdit | NotebookEdit
+      path TEXT,                       -- relatif ke folder kerja
+      preview TEXT NOT NULL,           -- ringkasan perubahan, maks 4 KB
+      status TEXT NOT NULL,            -- pending | allowed | denied | expired
+      note TEXT,
+      created_at INTEGER NOT NULL,
+      decided_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS approvals_task ON approvals (task_id);
+  `)
+  addColumn("agents", "confirm", "INTEGER NOT NULL DEFAULT 1")
   recoverTasks(db)
   try {
     fs.chmodSync(file, 0o600)
