@@ -53,7 +53,7 @@ export class HarnessStore {
   }
   getVersion = () => this.version
   private emit() {
-    this.world.sync(this.agents, this.tasks, this.activity)
+    this.world.sync(this.agents, this.tasks, this.activity, new Set(this.approvals.map((a) => a.taskId)))
     this.version++
     this.listeners.forEach((f) => f())
   }

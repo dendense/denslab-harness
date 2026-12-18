@@ -110,9 +110,18 @@ function drawScreens(g: CanvasRenderingContext2D, sim: OfficeWorld, t: number) {
   DESKS.forEach((d) => {
     const owner = sim.agents.find((a) => a.desk === d.id)
     const working = owner && owner.seated && (owner.state === "working" || owner.state === "waiting")
+    const asking = owner?.state === "waiting"
     d.screens.forEach(([x, y, w, h], si) => {
       g.fillStyle = working ? "#0e2a2a" : owner ? "#13201f" : "#0e1514"
       g.fillRect(x, y, w, h)
+      if (asking) {
+        // Menunggu izin: layar oranye berkedip.
+        g.fillStyle = Math.floor(t * 2) % 2 ? "#5a3208" : "#3a2206"
+        g.fillRect(x, y, w, h)
+        g.fillStyle = "#ff8a00"
+        g.fillRect(x + 1, y + 1, Math.max(1, w - 2), 1)
+        return
+      }
       if (!working) {
         if (owner) {
           g.fillStyle = "#19a3a4"
@@ -182,7 +191,15 @@ export function drawAgent(g: CanvasRenderingContext2D, a: Agent, t: number, sele
     const typing = a.state === "working" ? Math.floor(t * 10 + a.px) % 2 : 0
     R(-4, -12, 8, 7, a.shirt)
     R(-5, -12 + typing, 1, 4, a.shirt)
-    R(4, -12 + (1 - typing), 1, 4, a.shirt)
+    if (a.state === "waiting") {
+      // Menunggu izin pengguna: tangan kanan terangkat miring keluar dari balik monitor, melambai pelan.
+      const wave = Math.floor(t * 3 + a.px) % 2
+      R(4, -12, 1, 2, a.shirt)
+      R(5, -15, 1, 3, a.shirt)
+      R(6, -18, 1, 3, a.shirt)
+      R(7, -21, 1, 3, a.shirt)
+      R(7 + wave, -24, 2, 3, a.skin)
+    } else R(4, -12 + (1 - typing), 1, 4, a.shirt)
     R(-4, -19, 8, 7, a.skin)
     R(-4, -19, 8, 6, a.hair)
     R(-2, -13, 4, 1, a.skin)

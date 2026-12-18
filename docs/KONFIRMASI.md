@@ -129,7 +129,7 @@ CREATE TABLE approvals (
 5. ~~UI kartu, notifikasi, pengaturan per agent, i18n~~ → `74cdea4`; diuji di browser (kartu, tolak dengan alasan, saklar per agent).
 6. ~~Build, restart layanan, README~~ → selesai.
 
-Belum dikerjakan (kecil, opsional): sprite angkat tangan di kantor pixel; sekarang cukup label aktivitas "menunggu izinmu" dan toast/notifikasi.
+Kantor pixel (19 Des 2026): agent yang menunggu izin mengangkat tangan kanan sambil melambai, layar monitornya oranye berkedip, dan tanda "!" muncul di atas kepalanya.
 
 ## Hasil spike (18 Des 2026, Claude Code 2.1.332, codex-cli 0.174, model Haiku / gpt-6-luna)
 

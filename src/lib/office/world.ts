@@ -13,6 +13,8 @@ export interface SpriteTask {
   progress: number
   status: TaskDTO["status"]
   activity?: string
+  /** Ada permintaan izin menulis yang menunggu keputusan pengguna (docs/KONFIRMASI.md). */
+  asking?: boolean
 }
 
 export interface Agent {
@@ -75,7 +77,7 @@ export class OfficeWorld {
   }
 
   /* ---------- data nyata ---------- */
-  sync(list: AgentDTO[], tasks: TaskDTO[], activity: Map<number, string>) {
+  sync(list: AgentDTO[], tasks: TaskDTO[], activity: Map<number, string>, asking: ReadonlySet<number> = new Set()) {
     const ids = new Set(list.map((a) => a.id))
     this.agents = this.agents.filter((a) => ids.has(a.id))
     const orch = list.find((a) => a.kind === "orchestrator")
@@ -91,7 +93,7 @@ export class OfficeWorld {
       Object.assign(a, { name: dto.name, role: dto.role, kind: dto.kind, hair: dto.sprite.hair, shirt: dto.sprite.shirt, skin: dto.sprite.skin, desk: dto.sprite.desk, paused: dto.paused })
       if (live) {
         const fresh = !a.task || a.task.id !== live.id
-        a.task = { id: live.id, title: live.title, progress: live.progress, status: live.status, activity: activity.get(live.id) }
+        a.task = { id: live.id, title: live.title, progress: live.progress, status: live.status, activity: activity.get(live.id), asking: asking.has(live.id) }
         if (fresh) {
           a.doneT = 0
           a.spot = null
@@ -229,7 +231,7 @@ export class OfficeWorld {
           a.task.progress += dt * 2.5
           if (a.task.progress >= 100) a.task.progress = 4
         }
-        a.state = !a.seated ? "walking" : a.task.status === "needs_confirm" ? "waiting" : "working"
+        a.state = !a.seated ? "walking" : a.task.status === "needs_confirm" || a.task.asking ? "waiting" : "working"
         continue
       }
       if (a.doneT > 0) {
