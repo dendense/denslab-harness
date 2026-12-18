@@ -6,6 +6,7 @@ import * as React from "react"
 
 import { useToast } from "@/components/dens-pro/toast/toast"
 import { Portrait } from "@/components/office/office-canvas"
+import { LangSwitch } from "@/components/lang-switch"
 import { Choice, ProviderLogo } from "@/components/setup/setup-wizard"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,8 +18,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useStore, type HarnessStore } from "@/lib/client/harness-store"
+import { useLang, useLocale, useT } from "@/lib/client/i18n"
 import { askNotify, notifyPermission, type NotifyPermission } from "@/lib/client/notify"
 import { MODES, PASSWORD_MIN, PROVIDERS, START_COMMANDS, appId, joinCommand, splitCommand, type HarnessApp, type HarnessConfig, type ModeId, type ProviderId } from "@/lib/config"
+import { k, type Lang } from "@/lib/i18n"
 import type { AgentDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -32,11 +35,11 @@ const SHIRTS = ["#008c8d", "#ff8a00", "#53589a", "#f74835", "#0b3289", "#2fbf71"
 const HAIRS = ["#141414", "#6b3e1f", "#c98d63", "#e8d5b0", "#e489b4"]
 const SKINS = ["#f1c7a3", "#e0ac85", "#c98d63", "#f5d2b8"]
 const SKILLS = [
-  { name: "Pencarian & baca web", kind: "bawaan", note: "WebSearch + WebFetch untuk semua agent", on: true },
-  { name: "Baca/ubah file di folder proyek", kind: "per agent", note: "Atur level akses & folder di tab Agents. File rahasia (.env, kunci, cookies) selalu ditolak.", on: true },
-  { name: "Membagi tugas (orchestrator)", kind: "bawaan", note: "Orchestrator bisa membagikan perintah ke anggota tim lalu merangkum hasilnya", on: true },
-  { name: "Menjalankan perintah shell", kind: "Codex saja", note: "Hanya di sandbox folder kerja, tanpa internet. Claude tidak diberi shell.", on: false },
-  { name: "Tool aplikasi (MCP)", kind: "per agent", note: "Centang tool aplikasi di tab Agents. Tool order/transaksi selalu diblokir; penjaga bisa memaksa argumen.", on: true },
+  { name: k("Pencarian & baca web"), kind: k("bawaan"), note: k("WebSearch + WebFetch untuk semua agent"), on: true },
+  { name: k("Baca/ubah file di folder proyek"), kind: k("per agent"), note: k("Atur level akses & folder di tab Agents. File rahasia (.env, kunci, cookies) selalu ditolak."), on: true },
+  { name: k("Membagi tugas (orchestrator)"), kind: k("bawaan"), note: k("Orchestrator bisa membagikan perintah ke anggota tim lalu merangkum hasilnya"), on: true },
+  { name: k("Menjalankan perintah shell"), kind: k("Codex saja"), note: k("Hanya di sandbox folder kerja, tanpa internet. Claude tidak diberi shell."), on: false },
+  { name: k("Tool aplikasi (MCP)"), kind: k("per agent"), note: k("Centang tool aplikasi di tab Agents. Tool order/transaksi selalu diblokir; penjaga bisa memaksa argumen."), on: true },
 ]
 
 function Field({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: string; children: React.ReactNode }) {
@@ -70,19 +73,20 @@ export function SettingsDialog({
   onAppsSaved: (a: HarnessApp[]) => void
   store: HarnessStore
 }) {
+  const t = useT()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[min(720px,calc(100dvh-2rem))] w-[min(860px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <DialogHeader className="px-6 pt-6 pb-3">
-          <DialogTitle>Panel harness</DialogTitle>
-          <DialogDescription>Pengaturan, agent, aplikasi, skill, riwayat dan server.</DialogDescription>
+          <DialogTitle>{t("Panel harness")}</DialogTitle>
+          <DialogDescription>{t("Pengaturan, agent, aplikasi, skill, riwayat dan server.")}</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={(v) => onTabChange(v as DialogTab)} className="flex min-h-0 flex-1 flex-col">
           <div className="overflow-x-auto px-6">
             <TabsList variant="line">
               <TabsTrigger value="settings">Settings</TabsTrigger>
               <TabsTrigger value="agents">Agents</TabsTrigger>
-              <TabsTrigger value="apps">Aplikasi</TabsTrigger>
+              <TabsTrigger value="apps">{t("Aplikasi")}</TabsTrigger>
               <TabsTrigger value="skills">Skills & MCP</TabsTrigger>
               <TabsTrigger value="runs">Runs & logs</TabsTrigger>
               <TabsTrigger value="server">Server</TabsTrigger>
@@ -106,10 +110,10 @@ export function SettingsDialog({
                 {SKILLS.map((s) => (
                   <li key={s.name} className="flex items-center gap-3 py-3">
                     <span className="min-w-0 flex-1">
-                      <b className="text-sm">{s.name}</b> <Badge variant="secondary" className="ml-1 font-mono">{s.kind}</Badge>
-                      <span className="block text-sm text-muted-foreground">{s.note}</span>
+                      <b className="text-sm">{t(s.name)}</b> <Badge variant="secondary" className="ml-1 font-mono">{t(s.kind)}</Badge>
+                      <span className="block text-sm text-muted-foreground">{t(s.note)}</span>
                     </span>
-                    <Switch checked={s.on} disabled aria-label={s.name} />
+                    <Switch checked={s.on} disabled aria-label={t(s.name)} />
                   </li>
                 ))}
               </ul>
@@ -137,29 +141,30 @@ async function saveConfig(config: HarnessConfig, password?: { current: string; n
 }
 
 function NotifySection() {
+  const t = useT()
   const [perm, setPerm] = React.useState<NotifyPermission | null>(null)
   React.useEffect(() => {
-    const t = setTimeout(() => setPerm(notifyPermission()), 0)
-    return () => clearTimeout(t)
+    const tm = setTimeout(() => setPerm(notifyPermission()), 0)
+    return () => clearTimeout(tm)
   }, [])
   const text: Record<NotifyPermission, string> = {
-    granted: "Aktif. Notifikasi muncul saat tab harness tidak sedang dibuka.",
-    denied: "Diblokir browser. Izinkan lewat ikon gembok di bilah alamat.",
-    default: "Belum diizinkan. Tanpa izin, kabar tugas hanya muncul sebagai toast.",
-    unsupported: "Tidak tersedia di sini (butuh localhost atau https).",
+    granted: t("Aktif. Notifikasi muncul saat tab harness tidak sedang dibuka."),
+    denied: t("Diblokir browser. Izinkan lewat ikon gembok di bilah alamat."),
+    default: t("Belum diizinkan. Tanpa izin, kabar tugas hanya muncul sebagai toast."),
+    unsupported: t("Tidak tersedia di sini (butuh localhost atau https)."),
   }
   return (
     <section className="grid gap-2">
-      <h3 className="text-sm font-bold">Notifikasi</h3>
+      <h3 className="text-sm font-bold">{t("Notifikasi")}</h3>
       <div className="flex flex-wrap items-center gap-3">
         {perm === "default" && (
           <Button size="sm" variant="outline" onClick={() => askNotify().then(setPerm)}>
-            Izinkan notifikasi browser
+            {t("Izinkan notifikasi browser")}
           </Button>
         )}
-        <span className="text-xs text-muted-foreground">{perm ? text[perm] : "Memeriksa…"}</span>
+        <span className="text-xs text-muted-foreground">{perm ? text[perm] : t("Memeriksa…")}</span>
       </div>
-      <span className="text-xs text-muted-foreground">Tugas yang selesai atau gagal dikabarkan saat chat dilipat atau tab tidak aktif. Jumlah tugas aktif tampil di judul tab.</span>
+      <span className="text-xs text-muted-foreground">{t("Tugas yang selesai atau gagal dikabarkan saat chat dilipat atau tab tidak aktif. Jumlah tugas aktif tampil di judul tab.")}</span>
     </section>
   )
 }
@@ -167,13 +172,27 @@ function NotifySection() {
 function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: HarnessConfig) => void }) {
   const toast = useToast()
   const router = useRouter()
+  const t = useT()
+  const { setLang } = useLang()
   const [c, setC] = React.useState(config)
   const [pw, setPw] = React.useState({ current: "", next: "", again: "" })
   const [busy, setBusy] = React.useState(false)
-  const set = <K extends keyof HarnessConfig>(k: K, v: HarnessConfig[K]) => setC((x) => ({ ...x, [k]: v }))
+  const set = <K extends keyof HarnessConfig>(key: K, v: HarnessConfig[K]) => setC((x) => ({ ...x, [key]: v }))
   const wantPw = pw.current || pw.next || pw.again
-  const pwErr = wantPw ? (pw.next.length < PASSWORD_MIN ? `Password baru minimal ${PASSWORD_MIN} karakter.` : pw.next !== pw.again ? "Password baru belum sama." : !pw.current ? "Isi password lama." : null) : null
+  const pwErr = wantPw ? (pw.next.length < PASSWORD_MIN ? t("Password baru minimal {n} karakter.", { n: PASSWORD_MIN }) : pw.next !== pw.again ? t("Password baru belum sama.") : !pw.current ? t("Isi password lama.") : null) : null
   const dirty = JSON.stringify(c) !== JSON.stringify(config) || Boolean(wantPw)
+
+  // Bahasa langsung berlaku dan tersimpan sendiri, tanpa ikut menyimpan perubahan lain di form.
+  async function changeLang(lang: Lang) {
+    try {
+      const d = await saveConfig({ ...config, lang })
+      onSaved(d.config)
+      setC((x) => ({ ...x, lang }))
+    } catch (e) {
+      setLang(config.lang)
+      toast({ title: t("Gagal menyimpan"), description: (e as Error).message, tone: "error" })
+    }
+  }
 
   async function save() {
     if (pwErr) return
@@ -183,12 +202,12 @@ function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: 
       onSaved(d.config)
       setPw({ current: "", next: "", again: "" })
       if (d.relogin) {
-        toast({ title: "Password diganti", description: "Masuk lagi dengan password baru.", tone: "success" })
+        toast({ title: t("Password diganti"), description: t("Masuk lagi dengan password baru."), tone: "success" })
         router.replace("/login")
         router.refresh()
-      } else toast({ title: "Pengaturan disimpan", tone: "success" })
+      } else toast({ title: t("Pengaturan disimpan"), tone: "success" })
     } catch (e) {
-      toast({ title: "Gagal menyimpan", description: (e as Error).message, tone: "error" })
+      toast({ title: t("Gagal menyimpan"), description: (e as Error).message, tone: "error" })
     } finally {
       setBusy(false)
     }
@@ -196,6 +215,13 @@ function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: 
 
   return (
     <div className="grid gap-6">
+      <section className="grid gap-2">
+        <h3 className="text-sm font-bold">{t("Bahasa")}</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <LangSwitch onChange={changeLang} />
+          <span className="text-xs text-muted-foreground">{t("Bahasa panel, pesan sistem, dan jawaban agent. Langsung berlaku.")}</span>
+        </div>
+      </section>
       <section className="grid gap-3">
         <h3 className="text-sm font-bold">Provider & model</h3>
         <div role="radiogroup" aria-label="Provider" className="grid gap-3 sm:grid-cols-2">
@@ -218,58 +244,58 @@ function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: 
         </div>
       </section>
       <section className="grid gap-4 sm:grid-cols-2">
-        <Field label="Nama orchestrator" htmlFor="s-orch">
+        <Field label={t("Nama orchestrator")} htmlFor="s-orch">
           <Input id="s-orch" value={c.orch} maxLength={24} onChange={(e) => set("orch", e.target.value)} />
         </Field>
-        <Field label={`Agent paralel maks: ${c.parallel}`} htmlFor="s-par">
+        <Field label={t("Agent paralel maks: {n}", { n: c.parallel })} htmlFor="s-par">
           <input id="s-par" type="range" min={1} max={5} value={c.parallel} onChange={(e) => set("parallel", Number(e.target.value))} className="mt-3 accent-[var(--primary)]" />
         </Field>
       </section>
       <section className="grid gap-2">
-        <h3 className="text-sm font-bold">Kunci otomatis</h3>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kunci otomatis">
+        <h3 className="text-sm font-bold">{t("Kunci otomatis")}</h3>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("Kunci otomatis")}>
           {AUTOLOCK.map((m) => (
             <Button key={m} size="sm" variant={c.autolock === m ? "default" : "outline"} role="radio" aria-checked={c.autolock === m} onClick={() => set("autolock", m)}>
-              {m === 0 ? "Mati" : `${m} menit`}
+              {m === 0 ? t("Mati") : t("{n} menit", { n: m })}
             </Button>
           ))}
         </div>
-        <span className="text-xs text-muted-foreground">Panel terkunci setelah tidak ada aktivitas. Dicek juga di server.</span>
+        <span className="text-xs text-muted-foreground">{t("Panel terkunci setelah tidak ada aktivitas. Dicek juga di server.")}</span>
       </section>
       <section className="grid gap-2">
-        <h3 className="text-sm font-bold">Laporan tim</h3>
+        <h3 className="text-sm font-bold">{t("Laporan tim")}</h3>
         <label className="flex items-center gap-3">
           <Switch checked={c.terseReports} onCheckedChange={(v) => set("terseReports", v)} />
-          <span className="text-sm">Laporan tugas dari {c.orch} ditulis ringkas (gaya Caveman)</span>
+          <span className="text-sm">{t("Laporan tugas dari {name} ditulis ringkas (gaya Caveman)", { name: c.orch })}</span>
         </label>
         <span className="text-xs text-muted-foreground">
-          Hasil kerja anggota tim dibaca {c.orch}, bukan kamu, jadi ditulis tanpa basa-basi untuk menghemat token. Rangkuman akhir {c.orch} untukmu tetap bahasa biasa. Isi gayanya dari skill caveman (pustaka atau ~/.claude/skills), atau teks bawaan bila tidak ada.
+          {t("Hasil kerja anggota tim dibaca {name}, bukan kamu, jadi ditulis tanpa basa-basi untuk menghemat token. Rangkuman akhir {name} untukmu tetap bahasa biasa. Isi gayanya dari skill caveman (pustaka atau ~/.claude/skills), atau teks bawaan bila tidak ada.", { name: c.orch })}
         </span>
       </section>
       <NotifySection />
       <section className="grid gap-3">
-        <h3 className="text-sm font-bold">Ganti password</h3>
+        <h3 className="text-sm font-bold">{t("Ganti password")}</h3>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Password lama" htmlFor="s-pw0">
+          <Field label={t("Password lama")} htmlFor="s-pw0">
             <Input id="s-pw0" type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
           </Field>
-          <Field label="Password baru" htmlFor="s-pw1">
+          <Field label={t("Password baru")} htmlFor="s-pw1">
             <Input id="s-pw1" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           </Field>
-          <Field label="Ulangi password baru" htmlFor="s-pw2">
+          <Field label={t("Ulangi password baru")} htmlFor="s-pw2">
             <Input id="s-pw2" type="password" autoComplete="new-password" value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
           </Field>
         </div>
         {pwErr && <p className="text-sm text-destructive">{pwErr}</p>}
-        <span className="text-xs text-muted-foreground">Semua sesi lain ikut keluar setelah password diganti.</span>
+        <span className="text-xs text-muted-foreground">{t("Semua sesi lain ikut keluar setelah password diganti.")}</span>
       </section>
       <div className="flex justify-end gap-2 border-t border-border pt-4">
         <Button variant="ghost" disabled={!dirty || busy} onClick={() => (setC(config), setPw({ current: "", next: "", again: "" }))}>
-          Batalkan
+          {t("Batalkan")}
         </Button>
         <Button disabled={!dirty || busy || Boolean(pwErr)} onClick={save}>
           {busy && <LoaderCircleIcon className="animate-spin" />}
-          Simpan
+          {t("Simpan")}
         </Button>
       </div>
     </div>
@@ -277,22 +303,23 @@ function SettingsTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: 
 }
 
 const ACCESS: Record<AgentDTO["access"], { label: string; note: string }> = {
-  web: { label: "Web saja", note: "Cari & baca web. Tidak menyentuh file." },
-  read: { label: "Baca file", note: "Baca file di folder proyek, tidak bisa mengubah." },
-  write: { label: "Baca-tulis", note: "Baca dan ubah file di folder proyek." },
+  web: { label: k("Web saja"), note: k("Cari & baca web. Tidak menyentuh file.") },
+  read: { label: k("Baca file"), note: k("Baca file di folder proyek, tidak bisa mengubah.") },
+  write: { label: k("Baca-tulis"), note: k("Baca dan ubah file di folder proyek.") },
 }
 const tilde = (p: string | null) => (p ? p.replace(/^\/Users\/[^/]+/, "~") : "")
 
 function AccessSelect({ value, onChange, id }: { value: AgentDTO["access"]; onChange: (v: AgentDTO["access"]) => void; id?: string }) {
+  const t = useT()
   return (
     <Select value={value} onValueChange={(v) => onChange(v as AgentDTO["access"])}>
       <SelectTrigger id={id} className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {(Object.keys(ACCESS) as AgentDTO["access"][]).map((k) => (
-          <SelectItem key={k} value={k}>
-            {ACCESS[k].label}
+        {(Object.keys(ACCESS) as AgentDTO["access"][]).map((lvl) => (
+          <SelectItem key={lvl} value={lvl}>
+            {t(ACCESS[lvl].label)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -303,36 +330,37 @@ function AccessSelect({ value, onChange, id }: { value: AgentDTO["access"]; onCh
 type AppTool = { name: string; description: string; blocked: boolean }
 type Guards = NonNullable<HarnessApp["mcp"]>["guards"]
 
-function guardText(g: Guards[string] | undefined) {
+function guardText(g: Guards[string] | undefined, t: (key: string, vars?: Record<string, string | number>) => string) {
   if (!g) return ""
   const parts = [
-    ...Object.entries(g.force ?? {}).map(([k, v]) => `${k} selalu ${String(v)}`),
-    ...Object.entries(g.only ?? {}).map(([k, v]) => `${k} hanya ${v.join("/")}`),
+    ...Object.entries(g.force ?? {}).map(([key, v]) => t("{key} selalu {v}", { key, v: String(v) })),
+    ...Object.entries(g.only ?? {}).map(([key, v]) => t("{key} hanya {v}", { key, v: v.join("/") })),
   ]
   return parts.join(" · ")
 }
 
 /** Tool MCP aplikasi yang boleh dipakai agent. Tool order/transaksi selalu terkunci. */
 function AppToolsPicker({ app, value, onChange }: { app: HarnessApp; value: string[]; onChange: (v: string[]) => void }) {
+  const tr = useT()
   const [state, setState] = React.useState<{ tools: AppTool[]; guards: Guards } | { error: string } | null>(null)
   React.useEffect(() => {
     let live = true
     fetch(`/api/apps/${app.id}/tools`)
       .then((r) => r.json())
-      .then((d) => live && setState(d.ok ? { tools: d.tools, guards: d.guards ?? {} } : { error: d.error ?? "Gagal membaca tool" }))
-      .catch(() => live && setState({ error: "Gagal membaca tool" }))
+      .then((d) => live && setState(d.ok ? { tools: d.tools, guards: d.guards ?? {} } : { error: d.error ?? tr("Gagal membaca tool") }))
+      .catch(() => live && setState({ error: tr("Gagal membaca tool") }))
     return () => {
       live = false
     }
-  }, [app.id])
-  if (!state) return <p className="text-xs text-muted-foreground sm:col-span-2">Membaca tool {app.name}…</p>
+  }, [app.id, tr])
+  if (!state) return <p className="text-xs text-muted-foreground sm:col-span-2">{tr("Membaca tool {app}…", { app: app.name })}</p>
   if ("error" in state) return <p className="text-xs text-destructive sm:col-span-2">{state.error}</p>
   return (
     <fieldset className="grid gap-2 sm:col-span-2">
-      <legend className="mb-1 text-sm font-medium">Tool {app.name}</legend>
+      <legend className="mb-1 text-sm font-medium">{tr("Tool {app}", { app: app.name })}</legend>
       <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
         {state.tools.map((t) => {
-          const g = guardText(state.guards[t.name])
+          const g = guardText(state.guards[t.name], tr)
           return (
             <label key={t.name} className={cn("flex items-start gap-2 text-xs", t.blocked && "opacity-50")} title={t.description}>
               <Checkbox
@@ -343,20 +371,21 @@ function AppToolsPicker({ app, value, onChange }: { app: HarnessApp; value: stri
               />
               <span className="min-w-0">
                 <span className="font-mono">{t.name}</span>
-                {t.blocked && <span className="ml-1 text-destructive">diblokir</span>}
-                {g && <span className="block text-muted-foreground">penjaga: {g}</span>}
+                {t.blocked && <span className="ml-1 text-destructive">{tr("diblokir")}</span>}
+                {g && <span className="block text-muted-foreground">{tr("penjaga")}: {g}</span>}
               </span>
             </label>
           )
         })}
       </div>
-      <p className="text-xs text-muted-foreground">Tool yang berbau order, eksekusi, atau transfer selalu diblokir harness, walau ada di aplikasi.</p>
+      <p className="text-xs text-muted-foreground">{tr("Tool yang berbau order, eksekusi, atau transfer selalu diblokir harness, walau ada di aplikasi.")}</p>
     </fieldset>
   )
 }
 
 function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: HarnessApp[]; store: HarnessStore; onDone: () => void }) {
   const toast = useToast()
+  const t = useT()
   const [access, setAccess] = React.useState(agent.access)
   const [folder, setFolder] = React.useState(tilde(agent.workdir))
   const [tools, setTools] = React.useState(agent.appTools)
@@ -369,26 +398,26 @@ function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: H
     const ok = await store.setAccess(agent.id, { access, workdir: folder.trim() || null, app: appId || null, appTools: app?.mcp ? tools : [] })
     setBusy(false)
     if (ok) {
-      toast({ title: `Akses ${agent.name} disimpan`, description: `${ACCESS[access].label}${access !== "web" && folder.trim() ? ` · ${folder.trim()}` : ""}`, tone: "success" })
+      toast({ title: t("Akses {name} disimpan", { name: agent.name }), description: `${t(ACCESS[access].label)}${access !== "web" && folder.trim() ? ` · ${folder.trim()}` : ""}`, tone: "success" })
       onDone()
     }
   }
   return (
     <form onSubmit={save} className="grid gap-3 border-t border-border/70 pt-3 sm:grid-cols-[180px_1fr] sm:items-end">
-      <Field label="Akses" htmlFor={`acc-${agent.id}`}>
+      <Field label={t("Akses")} htmlFor={`acc-${agent.id}`}>
         <AccessSelect id={`acc-${agent.id}`} value={access} onChange={setAccess} />
       </Field>
-      <Field label="Folder proyek" htmlFor={`wd-${agent.id}`}>
+      <Field label={t("Folder proyek")} htmlFor={`wd-${agent.id}`}>
         <Input id={`wd-${agent.id}`} className="font-mono text-xs" value={folder} disabled={access === "web"} onChange={(e) => setFolder(e.target.value)} placeholder="~/Documents/proyek" />
       </Field>
       <p className="text-xs text-muted-foreground sm:col-span-2">
-        {ACCESS[access].note}
-        {access !== "web" && !folder.trim() && " Tanpa folder, agent bekerja di folder kosong miliknya sendiri."}
-        {access === "write" && " Dua agent tidak akan menulis ke folder yang sama bersamaan."}
+        {t(ACCESS[access].note)}
+        {access !== "web" && !folder.trim() && " " + t("Tanpa folder, agent bekerja di folder kosong miliknya sendiri.")}
+        {access === "write" && " " + t("Dua agent tidak akan menulis ke folder yang sama bersamaan.")}
       </p>
       {apps.length > 0 && (
         <div className="grid gap-1.5 sm:col-span-2 sm:grid-cols-[180px_1fr] sm:items-center sm:gap-3">
-          <Label htmlFor={`app-${agent.id}`}>Aplikasi terhubung</Label>
+          <Label htmlFor={`app-${agent.id}`}>{t("Aplikasi terhubung")}</Label>
           <Select
             value={appId || "none"}
             onValueChange={(v) => {
@@ -400,11 +429,11 @@ function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: H
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">Tidak ada</SelectItem>
+              <SelectItem value="none">{t("Tidak ada")}</SelectItem>
               {apps.map((x) => (
                 <SelectItem key={x.id} value={x.id}>
                   {x.name}
-                  {x.mcp ? " · punya tool" : ""}
+                  {x.mcp ? ` · ${t("punya tool")}` : ""}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -412,11 +441,11 @@ function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: H
         </div>
       )}
       {app?.mcp && <AppToolsPicker key={app.id} app={app} value={tools} onChange={setTools} />}
-      {app && !app.mcp && <p className="text-xs text-muted-foreground sm:col-span-2">{app.name} belum punya server MCP, jadi belum ada tool yang bisa dipakai agent.</p>}
+      {app && !app.mcp && <p className="text-xs text-muted-foreground sm:col-span-2">{t("{app} belum punya server MCP, jadi belum ada tool yang bisa dipakai agent.", { app: app.name })}</p>}
       <div className="flex justify-end sm:col-span-2">
         <Button type="submit" disabled={busy}>
           {busy && <LoaderCircleIcon className="animate-spin" />}
-          Simpan
+          {t("Simpan")}
         </Button>
       </div>
     </form>
@@ -426,6 +455,7 @@ function AccessEditor({ agent, apps, store, onDone }: { agent: AgentDTO; apps: H
 function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] }) {
   useStore(store)
   const toast = useToast()
+  const t = useT()
   const [f, setF] = React.useState({ name: "", role: "", skills: "", shirt: SHIRTS[0], access: "web" as AgentDTO["access"], workdir: "" })
   const [busy, setBusy] = React.useState(false)
   const [editing, setEditing] = React.useState<string | null>(null)
@@ -450,7 +480,7 @@ function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] })
     })
     setBusy(false)
     if (ok) {
-      toast({ title: `${f.name.trim()} bergabung`, description: "Agent baru berjalan dari pintu ke kantor.", tone: "success" })
+      toast({ title: t("{name} bergabung", { name: f.name.trim() }), description: t("Agent baru berjalan dari pintu ke kantor."), tone: "success" })
       setF({ name: "", role: "", skills: "", shirt: SHIRTS[(SHIRTS.indexOf(f.shirt) + 1) % SHIRTS.length], access: "web", workdir: "" })
     }
   }
@@ -468,24 +498,24 @@ function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] })
                   <span className="flex flex-wrap items-center gap-2">
                     <b className="text-sm">{a.name}</b>
                     <StatusDot status={status} />
-                    <span className="text-xs text-muted-foreground">{STATUS_TXT[status]}</span>
+                    <span className="text-xs text-muted-foreground">{t(STATUS_TXT[status])}</span>
                     {a.kind === "orchestrator" && <Badge variant="secondary">orchestrator</Badge>}
                     {a.app && <Badge variant="soft">{a.app}</Badge>}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {a.role} · @{a.name.toLowerCase()} · {a.skills.slice(0, 6).join(", ") || "umum"}
+                    {a.role} · @{a.name.toLowerCase()} · {a.skills.slice(0, 6).join(", ") || t("umum")}
                   </span>
                   <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs">
-                    <Badge variant={a.access === "write" ? "highlight" : a.access === "read" ? "soft" : "secondary"}>{ACCESS[a.access].label}</Badge>
-                    {a.access !== "web" && <span className="truncate font-mono text-muted-foreground">{a.workdir ? tilde(a.workdir) : "folder kosong"}</span>}
+                    <Badge variant={a.access === "write" ? "highlight" : a.access === "read" ? "soft" : "secondary"}>{t(ACCESS[a.access].label)}</Badge>
+                    {a.access !== "web" && <span className="truncate font-mono text-muted-foreground">{a.workdir ? tilde(a.workdir) : t("folder kosong")}</span>}
                   {a.appTools.length > 0 && <Badge variant="outline" className="shrink-0">{a.appTools.length} tool {apps.find((x) => x.id === a.app)?.name ?? a.app}</Badge>}
                   </span>
                 </span>
-                <Button variant="ghost" size="icon-sm" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} aria-label={`Akses & folder ${a.name}`} title="Akses & folder">
+                <Button variant="ghost" size="icon-sm" aria-expanded={editing === a.id} onClick={() => setEditing(editing === a.id ? null : a.id)} aria-label={t("Akses & folder {name}", { name: a.name })} title={t("Akses & folder")}>
                   <FolderCogIcon />
                 </Button>
                 {a.kind !== "orchestrator" && (
-                  <Button variant="ghost" size="icon-sm" onClick={() => store.setPaused(a.id, !a.paused)} aria-label={a.paused ? `Lanjutkan ${a.name}` : `Jeda ${a.name}`} title={a.paused ? "Lanjutkan" : "Jeda (tugas baru menunggu)"}>
+                  <Button variant="ghost" size="icon-sm" onClick={() => store.setPaused(a.id, !a.paused)} aria-label={a.paused ? t("Lanjutkan {name}", { name: a.name }) : t("Jeda {name}", { name: a.name })} title={a.paused ? t("Lanjutkan") : t("Jeda (tugas baru menunggu)")}>
                     {a.paused ? <PlayIcon /> : <PauseIcon />}
                   </Button>
                 )}
@@ -494,9 +524,9 @@ function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] })
                     variant="ghost"
                     size="icon-sm"
                     disabled={status === "working"}
-                    onClick={async () => (await store.removeAgent(a.id)) && toast({ title: `${a.name} dihapus` })}
-                    aria-label={`Hapus ${a.name}`}
-                    title={status === "working" ? "Masih bekerja" : "Hapus"}
+                    onClick={async () => (await store.removeAgent(a.id)) && toast({ title: t("{name} dihapus", { name: a.name }) })}
+                    aria-label={t("Hapus {name}", { name: a.name })}
+                    title={status === "working" ? t("Masih bekerja") : t("Hapus")}
                   >
                     <Trash2Icon />
                   </Button>
@@ -508,63 +538,64 @@ function AgentsTab({ store, apps }: { store: HarnessStore; apps: HarnessApp[] })
         })}
       </ul>
       <form onSubmit={add} className="grid gap-4 rounded-2xl border border-dashed border-border p-4">
-        <h3 className="text-sm font-bold">Agent baru {free > 0 ? <span className="font-normal text-muted-foreground">· {free} meja kosong</span> : <span className="font-normal text-destructive">· semua meja terisi</span>}</h3>
+        <h3 className="text-sm font-bold">{t("Agent baru")} {free > 0 ? <span className="font-normal text-muted-foreground">· {t("{n} meja kosong", { n: free })}</span> : <span className="font-normal text-destructive">· {t("semua meja terisi")}</span>}</h3>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Nama" htmlFor="n-name" hint="Dipakai untuk @nama di chat.">
+          <Field label={t("Nama")} htmlFor="n-name" hint={t("Dipakai untuk @nama di chat.")}>
             <Input id="n-name" value={f.name} maxLength={16} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Desain" aria-invalid={nameTaken || nameBad} />
           </Field>
-          <Field label="Peran" htmlFor="n-role">
+          <Field label={t("Peran")} htmlFor="n-role">
             <Input id="n-role" value={f.role} maxLength={24} onChange={(e) => setF({ ...f, role: e.target.value })} placeholder="UI Designer" />
           </Field>
-          <Field label="Keahlian" htmlFor="n-skills" hint="Dipisah koma. Masuk ke prompt agent.">
+          <Field label={t("Keahlian")} htmlFor="n-skills" hint={t("Dipisah koma. Masuk ke prompt agent.")}>
             <Input id="n-skills" value={f.skills} onChange={(e) => setF({ ...f, skills: e.target.value })} placeholder="desain, figma, warna" />
           </Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-          <Field label="Akses" htmlFor="n-access" hint={ACCESS[f.access].note}>
+          <Field label={t("Akses")} htmlFor="n-access" hint={t(ACCESS[f.access].note)}>
             <AccessSelect id="n-access" value={f.access} onChange={(access) => setF({ ...f, access })} />
           </Field>
-          <Field label="Folder proyek" htmlFor="n-wd" hint="Path lengkap di Mac ini. Kosongkan untuk folder kosong milik agent.">
+          <Field label={t("Folder proyek")} htmlFor="n-wd" hint={t("Path lengkap di Mac ini. Kosongkan untuk folder kosong milik agent.")}>
             <Input id="n-wd" className="font-mono text-xs" value={f.workdir} disabled={f.access === "web"} onChange={(e) => setF({ ...f, workdir: e.target.value })} placeholder="~/Documents/proyek" />
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">Warna baju</span>
+          <span className="text-sm text-muted-foreground">{t("Warna baju")}</span>
           {SHIRTS.map((s) => (
-            <button key={s} type="button" onClick={() => setF({ ...f, shirt: s })} aria-label={`Warna ${s}`} aria-pressed={f.shirt === s} className={cn("size-6 rounded-full ring-offset-2 ring-offset-background", f.shirt === s && "ring-2 ring-ring")} style={{ background: s }} />
+            <button key={s} type="button" onClick={() => setF({ ...f, shirt: s })} aria-label={t("Warna {c}", { c: s })} aria-pressed={f.shirt === s} className={cn("size-6 rounded-full ring-offset-2 ring-offset-background", f.shirt === s && "ring-2 ring-ring")} style={{ background: s }} />
           ))}
           <Button type="submit" className="ml-auto" disabled={!f.name.trim() || nameTaken || nameBad || free <= 0 || busy}>
             {busy && <LoaderCircleIcon className="animate-spin" />}
-            Tambah agent
+            {t("Tambah agent")}
           </Button>
         </div>
-        {nameTaken && <p className="text-sm text-destructive">Nama itu sudah dipakai.</p>}
-        {nameBad && <p className="text-sm text-destructive">Nama hanya huruf, angka, - atau _ tanpa spasi.</p>}
+        {nameTaken && <p className="text-sm text-destructive">{t("Nama itu sudah dipakai.")}</p>}
+        {nameBad && <p className="text-sm text-destructive">{t("Nama hanya huruf, angka, - atau _ tanpa spasi.")}</p>}
       </form>
     </div>
   )
 }
 
 function StartEditor({ app, busy, parse, onSave }: { app: HarnessApp; busy: boolean; parse: (cwd: string, cmd: string) => HarnessApp["start"] | null | false; onSave: (s: HarnessApp["start"] | null) => void }) {
+  const t = useT()
   const [cwd, setCwd] = React.useState(app.start?.cwd ?? "")
   const [cmd, setCmd] = React.useState(app.start ? joinCommand([app.start.command, ...app.start.args]) : "")
   const st = parse(cwd, cmd)
   return (
     <div className="mt-3 grid gap-3 border-t border-border/70 pt-3 sm:grid-cols-2">
-      <Field label="Folder" htmlFor={`st-cwd-${app.id}`}>
+      <Field label={t("Folder")} htmlFor={`st-cwd-${app.id}`}>
         <Input id={`st-cwd-${app.id}`} className="font-mono" value={cwd} onChange={(e) => setCwd(e.target.value)} placeholder="~/Documents/proyek" />
       </Field>
-      <Field label="Perintah" htmlFor={`st-cmd-${app.id}`} hint={`Diawali ${START_COMMANDS.join(", ")} atau path lengkap. Tanpa shell.`}>
+      <Field label={t("Perintah")} htmlFor={`st-cmd-${app.id}`} hint={t("Diawali {cmds} atau path lengkap. Tanpa shell.", { cmds: START_COMMANDS.join(", ") })}>
         <Input id={`st-cmd-${app.id}`} className="font-mono" value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="bash scripts/dev.sh" />
       </Field>
       <div className="flex justify-end gap-2 sm:col-span-2">
         {app.start && (
           <Button variant="ghost" disabled={busy} onClick={() => onSave(null)}>
-            Hapus start
+            {t("Hapus start")}
           </Button>
         )}
         <Button disabled={busy || !st} onClick={() => st && onSave(st)}>
-          Simpan
+          {t("Simpan")}
         </Button>
       </div>
     </div>
@@ -573,6 +604,7 @@ function StartEditor({ app, busy, parse, onSave }: { app: HarnessApp; busy: bool
 
 function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessApp[]) => void }) {
   const toast = useToast()
+  const t = useT()
   const [f, setF] = React.useState({ name: "", url: "http://127.0.0.1:", cwd: "", cmd: "" })
   const [editing, setEditing] = React.useState<string | null>(null)
   const startOf = (cwd: string, cmd: string): HarnessApp["start"] | null | false => {
@@ -591,7 +623,7 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
     const d = await res.json().catch(() => ({}))
     setBusy(false)
     if (!res.ok) {
-      toast({ title: "Gagal menyimpan", description: d.error ?? `HTTP ${res.status}`, tone: "error" })
+      toast({ title: t("Gagal menyimpan"), description: d.error ?? `HTTP ${res.status}`, tone: "error" })
       return false
     }
     onSaved(d.apps)
@@ -603,13 +635,13 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
     e.preventDefault()
     if (newStart === false) return
     const app: HarnessApp = { id: appId(f.name, apps.map((a) => a.id)), name: f.name.trim(), url: f.url.trim(), hint: hintOf(newStart), ...(newStart ? { start: newStart } : {}) }
-    if (await save([...apps, app], `${app.name} ditambahkan ke panel tengah`)) setF({ name: "", url: "http://127.0.0.1:", cwd: "", cmd: "" })
+    if (await save([...apps, app], t("{app} ditambahkan ke panel tengah", { app: app.name }))) setF({ name: "", url: "http://127.0.0.1:", cwd: "", cmd: "" })
   }
 
   return (
     <div className="grid gap-6">
       <p className="text-sm text-muted-foreground">
-        Aplikasi web milikmu yang berjalan di Mac ini atau di server, dibuka sebagai tab di panel tengah. Tidak wajib: harness bisa dipakai tanpa aplikasi apa pun.
+        {t("Aplikasi web milikmu yang berjalan di Mac ini atau di server, dibuka sebagai tab di panel tengah. Tidak wajib: harness bisa dipakai tanpa aplikasi apa pun.")}
       </p>
       {apps.length > 0 ? (
         <ul className="grid gap-2">
@@ -619,13 +651,13 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
               <span className="min-w-0 flex-1">
                 <b className="text-sm">{a.name}</b>
                 <span className="block truncate font-mono text-xs text-muted-foreground">{a.url}</span>
-                <span className="block truncate font-mono text-[11px] text-muted-foreground/80">{a.start ? `start: ${joinCommand([a.start.command, ...a.start.args])}` : "start: belum diatur"}</span>
+                <span className="block truncate font-mono text-[11px] text-muted-foreground/80">{a.start ? `start: ${joinCommand([a.start.command, ...a.start.args])}` : `start: ${t("belum diatur")}`}</span>
               </span>
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(editing === a.id ? null : a.id)} aria-expanded={editing === a.id}>
                 <PlayIcon />
                 Start
               </Button>
-              <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => save(apps.filter((_, j) => j !== i), `${a.name} dihapus dari panel`)} aria-label={`Hapus ${a.name}`} title="Hapus">
+              <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => save(apps.filter((_, j) => j !== i), t("{app} dihapus dari panel", { app: a.name }))} aria-label={t("Hapus {name}", { name: a.name })} title={t("Hapus")}>
                 <Trash2Icon />
               </Button>
               </div>
@@ -636,7 +668,7 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
                   parse={startOf}
                   onSave={async (st) => {
                     const next = apps.map((x) => (x.id === a.id ? { ...x, start: st ?? undefined, hint: st ? hintOf(st) : x.hint } : x))
-                    if (await save(next, st ? `Perintah start ${a.name} disimpan` : `Perintah start ${a.name} dihapus`)) setEditing(null)
+                    if (await save(next, st ? t("Perintah start {app} disimpan", { app: a.name }) : t("Perintah start {app} dihapus", { app: a.name }))) setEditing(null)
                   }}
                 />
               )}
@@ -644,30 +676,30 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
           ))}
         </ul>
       ) : (
-        <p className="rounded-2xl bg-surface p-4 text-center text-sm text-muted-foreground ring-1 ring-border/70">Belum ada aplikasi.</p>
+        <p className="rounded-2xl bg-surface p-4 text-center text-sm text-muted-foreground ring-1 ring-border/70">{t("Belum ada aplikasi.")}</p>
       )}
       <form onSubmit={add} className="grid gap-4 rounded-2xl border border-dashed border-border p-4">
-        <h3 className="text-sm font-bold">Tambah aplikasi</h3>
+        <h3 className="text-sm font-bold">{t("Tambah aplikasi")}</h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Nama" htmlFor="ap-name">
+          <Field label={t("Nama")} htmlFor="ap-name">
             <Input id="ap-name" value={f.name} maxLength={32} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Studio Foto" />
           </Field>
-          <Field label="URL" htmlFor="ap-url" hint="Sebaiknya alamat 127.0.0.1 atau Tailscale, bukan publik.">
+          <Field label="URL" htmlFor="ap-url" hint={t("Sebaiknya alamat 127.0.0.1 atau Tailscale, bukan publik.")}>
             <Input id="ap-url" className="font-mono" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />
           </Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Folder aplikasi (opsional)" htmlFor="ap-cwd">
+          <Field label={t("Folder aplikasi (opsional)")} htmlFor="ap-cwd">
             <Input id="ap-cwd" className="font-mono" value={f.cwd} onChange={(e) => setF({ ...f, cwd: e.target.value })} placeholder="~/Documents/proyek" />
           </Field>
-          <Field label="Perintah start (opsional)" htmlFor="ap-cmd" hint={newStart === false ? "Isi folder dan perintahnya." : "Untuk tombol Jalankan server. Tanpa shell: && dan | tidak bisa."}>
+          <Field label={t("Perintah start (opsional)")} htmlFor="ap-cmd" hint={newStart === false ? t("Isi folder dan perintahnya.") : t("Untuk tombol Jalankan server. Tanpa shell: && dan | tidak bisa.")}>
             <Input id="ap-cmd" className="font-mono" value={f.cmd} onChange={(e) => setF({ ...f, cmd: e.target.value })} placeholder="npm run dev" />
           </Field>
         </div>
         <div className="flex justify-end">
           <Button type="submit" disabled={busy || !f.name.trim() || !/^https?:\/\/.+/.test(f.url.trim()) || apps.length >= 12 || newStart === false}>
             <PlusIcon />
-            Tambah
+            {t("Tambah")}
           </Button>
         </div>
       </form>
@@ -675,17 +707,21 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
   )
 }
 
-const RUN_STATUS: Record<TaskDTO["status"], string> = { queued: "antre", running: "berjalan", needs_confirm: "menunggu", done: "selesai", failed: "gagal" }
-const KIND_TXT: Record<TaskDTO["kind"], string | null> = { user: null, delegated: "delegasi", summary: "rangkuman" }
-const hhmm = (ms: number | null) => (ms ? new Date(ms).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "—")
-const dur = (a: number | null, b: number | null) => {
+const RUN_STATUS: Record<TaskDTO["status"], string> = { queued: k("antre"), running: k("berjalan"), needs_confirm: k("menunggu"), done: k("selesai"), failed: k("gagal") }
+const KIND_TXT: Record<TaskDTO["kind"], string | null> = { user: null, delegated: k("delegasi"), summary: k("rangkuman") }
+const hhmm = (ms: number | null, locale: string) => (ms ? new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : "—")
+const dur = (a: number | null, b: number | null, lang: Lang) => {
   if (!a || !b) return "—"
   const s = Math.max(1, Math.round((b - a) / 1000))
-  return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}d` : `${s}d`
+  const u = lang === "en" ? "s" : "d"
+  return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}${u}` : `${s}${u}`
 }
 
 function RunsTab({ store }: { store: HarnessStore }) {
   useStore(store)
+  const t = useT()
+  const { lang } = useLang()
+  const locale = useLocale()
   const [agentF, setAgentF] = React.useState("all")
   const [statusF, setStatusF] = React.useState("all")
   const [open, setOpen] = React.useState<number | null>(null)
@@ -696,11 +732,11 @@ function RunsTab({ store }: { store: HarnessStore }) {
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={agentF} onValueChange={setAgentF}>
-          <SelectTrigger className="w-40" aria-label="Filter agent">
+          <SelectTrigger className="w-40" aria-label={t("Filter agent")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Semua agent</SelectItem>
+            <SelectItem value="all">{t("Semua agent")}</SelectItem>
             {store.agents.map((a) => (
               <SelectItem key={a.id} value={a.id}>
                 {a.name}
@@ -709,22 +745,22 @@ function RunsTab({ store }: { store: HarnessStore }) {
           </SelectContent>
         </Select>
         <Select value={statusF} onValueChange={setStatusF}>
-          <SelectTrigger className="w-36" aria-label="Filter status">
+          <SelectTrigger className="w-36" aria-label={t("Filter status")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Semua status</SelectItem>
+            <SelectItem value="all">{t("Semua status")}</SelectItem>
             {(Object.keys(RUN_STATUS) as TaskDTO["status"][])
-              .filter((k) => k !== "needs_confirm")
-              .map((k) => (
-                <SelectItem key={k} value={k}>
-                  {RUN_STATUS[k]}
+              .filter((st) => st !== "needs_confirm")
+              .map((st) => (
+                <SelectItem key={st} value={st}>
+                  {t(RUN_STATUS[st])}
                 </SelectItem>
               ))}
           </SelectContent>
         </Select>
         <span className="ml-auto text-xs text-muted-foreground">
-          {rows.length} dari {all.length} run
+          {t("{n} dari {total} run", { n: rows.length, total: all.length })}
         </span>
       </div>
 
@@ -732,58 +768,60 @@ function RunsTab({ store }: { store: HarnessStore }) {
 
       <div className="overflow-x-auto">
         {rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{all.length ? "Tidak ada run yang cocok dengan filter." : "Belum ada run."}</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{all.length ? t("Tidak ada run yang cocok dengan filter.") : t("Belum ada run.")}</p>
         ) : (
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr className="border-b border-border">
                 <th className="py-2 pr-3 font-medium">#</th>
-                <th className="py-2 pr-3 font-medium">Tugas</th>
+                <th className="py-2 pr-3 font-medium">{t("Tugas")}</th>
                 <th className="py-2 pr-3 font-medium">Agent</th>
                 <th className="py-2 pr-3 font-medium">Status</th>
-                <th className="py-2 pr-3 font-medium">Mulai</th>
-                <th className="py-2 pr-3 font-medium">Durasi</th>
+                <th className="py-2 pr-3 font-medium">{t("Mulai")}</th>
+                <th className="py-2 pr-3 font-medium">{t("Durasi")}</th>
                 <th className="py-2 text-right font-medium">Token</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((t) => (
+              {rows.map((r) => (
                 <tr
-                  key={t.id}
+                  key={r.id}
                   tabIndex={0}
-                  aria-selected={open === t.id}
-                  onClick={() => setOpen(open === t.id ? null : t.id)}
+                  aria-selected={open === r.id}
+                  onClick={() => setOpen(open === r.id ? null : r.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault()
-                      setOpen(open === t.id ? null : t.id)
+                      setOpen(open === r.id ? null : r.id)
                     }
                   }}
-                  className={cn("cursor-pointer border-b border-border/60 outline-none hover:bg-muted/50 focus-visible:bg-muted/60", open === t.id && "bg-muted/60")}
+                  className={cn("cursor-pointer border-b border-border/60 outline-none hover:bg-muted/50 focus-visible:bg-muted/60", open === r.id && "bg-muted/60")}
                 >
-                  <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">{t.id}</td>
+                  <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">{r.id}</td>
                   <td className="max-w-[260px] truncate py-2 pr-3">
-                    {KIND_TXT[t.kind] && <span className="mr-1.5 font-mono text-[10px] text-muted-foreground">{KIND_TXT[t.kind]}</span>}
-                    {t.title}
+                    {KIND_TXT[r.kind] && <span className="mr-1.5 font-mono text-[10px] text-muted-foreground">{t(KIND_TXT[r.kind]!)}</span>}
+                    {r.title}
                   </td>
-                  <td className="py-2 pr-3">{store.agent(t.agentId)?.name ?? "—"}</td>
-                  <td className={cn("py-2 pr-3 font-mono text-xs", t.status === "failed" && "text-destructive")}>{t.status === "running" ? `${Math.floor(t.progress)}%` : RUN_STATUS[t.status]}</td>
-                  <td className="py-2 pr-3 font-mono text-xs">{hhmm(t.startedAt)}</td>
-                  <td className="py-2 pr-3 font-mono text-xs">{dur(t.startedAt, t.endedAt)}</td>
-                  <td className="py-2 text-right font-mono text-xs">{t.tokensIn + t.tokensOut ? fmtTok(t.tokensIn + t.tokensOut) : "—"}</td>
+                  <td className="py-2 pr-3">{store.agent(r.agentId)?.name ?? "—"}</td>
+                  <td className={cn("py-2 pr-3 font-mono text-xs", r.status === "failed" && "text-destructive")}>{r.status === "running" ? `${Math.floor(r.progress)}%` : t(RUN_STATUS[r.status])}</td>
+                  <td className="py-2 pr-3 font-mono text-xs">{hhmm(r.startedAt, locale)}</td>
+                  <td className="py-2 pr-3 font-mono text-xs">{dur(r.startedAt, r.endedAt, lang)}</td>
+                  <td className="py-2 text-right font-mono text-xs">{r.tokensIn + r.tokensOut ? fmtTok(r.tokensIn + r.tokensOut) : "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">Klik baris untuk melihat prompt, tool, file, dan log mentah. Log disimpan 30 hari.</p>
+      <p className="text-xs text-muted-foreground">{t("Klik baris untuk melihat prompt, tool, file, dan log mentah. Log disimpan 30 hari.")}</p>
     </div>
   )
 }
 
 function RunDetail({ task: t, store, onClose }: { task: TaskDTO; store: HarnessStore; onClose: () => void }) {
   const toast = useToast()
+  const tr = useT()
+  const { lang } = useLang()
   const [data, setData] = React.useState<{ prompt: string; log: string | null } | null>(null)
   const [err, setErr] = React.useState<string | null>(null)
   const live = t.status === "running" || t.status === "queued"
@@ -807,13 +845,13 @@ function RunDetail({ task: t, store, onClose }: { task: TaskDTO; store: HarnessS
   async function copy() {
     try {
       await navigator.clipboard.writeText(data?.log ?? "")
-      toast({ title: "Log disalin", tone: "success" })
+      toast({ title: tr("Log disalin"), tone: "success" })
     } catch {
-      toast({ title: "Gagal menyalin", tone: "error" })
+      toast({ title: tr("Gagal menyalin"), tone: "error" })
     }
   }
   return (
-    <section aria-label={`Detail run ${t.id}`} className="grid gap-3 rounded-2xl bg-surface p-4 ring-1 ring-border/70">
+    <section aria-label={tr("Detail run {id}", { id: t.id })} className="grid gap-3 rounded-2xl bg-surface p-4 ring-1 ring-border/70">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h4 className="truncate text-sm font-bold">
@@ -821,16 +859,16 @@ function RunDetail({ task: t, store, onClose }: { task: TaskDTO; store: HarnessS
             {t.title}
           </h4>
           <p className="mt-1 text-xs text-muted-foreground">
-            {[agent?.name ?? t.agentId, RUN_STATUS[t.status], KIND_TXT[t.kind], t.model && `${t.provider} · ${t.model}`, dur(t.startedAt, t.endedAt) !== "—" && dur(t.startedAt, t.endedAt), t.tokensIn + t.tokensOut ? `${fmtTok(t.tokensIn)} masuk / ${fmtTok(t.tokensOut)} keluar` : null, t.costUsd ? (t.costUsd < 0.001 ? "< $0.001" : `≈ $${t.costUsd.toFixed(3)}`) : null, t.parentId && `dari run #${t.parentId}`]
+            {[agent?.name ?? t.agentId, tr(RUN_STATUS[t.status]), KIND_TXT[t.kind] && tr(KIND_TXT[t.kind]!), t.model && `${t.provider} · ${t.model}`, dur(t.startedAt, t.endedAt, lang) !== "—" && dur(t.startedAt, t.endedAt, lang), t.tokensIn + t.tokensOut ? tr("{a} masuk / {b} keluar", { a: fmtTok(t.tokensIn), b: fmtTok(t.tokensOut) }) : null, t.costUsd ? (t.costUsd < 0.001 ? "< $0.001" : `≈ $${t.costUsd.toFixed(3)}`) : null, t.parentId && tr("dari run #{id}", { id: t.parentId })]
               .filter(Boolean)
               .join(" · ")}
           </p>
         </div>
         <Button size="sm" variant="ghost" onClick={onClose}>
-          Tutup
+          {tr("Tutup")}
         </Button>
       </div>
-      {t.error && <p className="text-sm text-destructive">{t.error}</p>}
+      {t.error && <p className="text-sm text-destructive">{tr(t.error)}</p>}
       {(tools.length > 0 || t.files.length > 0) && (
         <div className="grid gap-1.5 text-xs">
           {tools.length > 0 && (
@@ -845,34 +883,34 @@ function RunDetail({ task: t, store, onClose }: { task: TaskDTO; store: HarnessS
           )}
           {t.files.length > 0 && (
             <p className="text-muted-foreground">
-              File diubah: <span className="font-mono text-foreground">{t.files.join(", ")}</span>
+              {tr("File diubah:")} <span className="font-mono text-foreground">{t.files.join(", ")}</span>
             </p>
           )}
         </div>
       )}
       {err ? (
-        <p className="text-sm text-destructive">Gagal memuat log: {err}</p>
+        <p className="text-sm text-destructive">{tr("Gagal memuat log")}: {err}</p>
       ) : !data ? (
-        <p className="text-sm text-muted-foreground">Memuat…</p>
+        <p className="text-sm text-muted-foreground">{tr("Memuat…")}</p>
       ) : (
         <>
           <details>
             <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Prompt</summary>
-            <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg bg-background p-2.5 font-mono text-[11px] whitespace-pre-wrap">{data.prompt || "(kosong)"}</pre>
+            <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg bg-background p-2.5 font-mono text-[11px] whitespace-pre-wrap">{data.prompt || tr("(kosong)")}</pre>
           </details>
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-muted-foreground">Log mentah</span>
+              <span className="text-xs font-medium text-muted-foreground">{tr("Log mentah")}</span>
               {data.log && (
                 <Button size="sm" variant="ghost" onClick={copy}>
-                  Salin
+                  {tr("Salin")}
                 </Button>
               )}
             </div>
             {data.log ? (
               <pre className="max-h-72 overflow-auto rounded-lg bg-background p-2.5 font-mono text-[11px] leading-relaxed">{data.log}</pre>
             ) : (
-              <p className="text-xs text-muted-foreground">{live ? "Log ditulis saat run selesai. Aktivitas langsung ada di chat." : "Tidak ada log untuk run ini (run lama, sebelum log disimpan, atau lebih dari 30 hari)."}</p>
+              <p className="text-xs text-muted-foreground">{live ? tr("Log ditulis saat run selesai. Aktivitas langsung ada di chat.") : tr("Tidak ada log untuk run ini (run lama, sebelum log disimpan, atau lebih dari 30 hari).")}</p>
             )}
           </div>
         </>
@@ -892,6 +930,7 @@ interface ServerStatus {
 
 function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: HarnessConfig) => void }) {
   const toast = useToast()
+  const t = useT()
   const [st, setSt] = React.useState<ServerStatus | null | false>(null)
   const [c, setC] = React.useState(config)
   const [busy, setBusy] = React.useState(false)
@@ -911,18 +950,18 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
   }, [config])
   const M = MODES[c.mode]
   const dirty = JSON.stringify(c) !== JSON.stringify(config)
-  const up = st ? `${Math.floor(st.uptime / 3600)}j ${Math.floor((st.uptime % 3600) / 60)}m` : "…"
-  const svc = !st ? "…" : st.service.managed ? "launchd" : st.service.installed ? "terpasang, tidak dipakai" : st.platform === "darwin" ? "belum dipasang" : "—"
-  const awake = !st ? "…" : !st.awake.supported ? "tidak tersedia" : !st.awake.enabled ? "mati" : st.awake.active ? `aktif · ${st.awake.running} tugas` : "siaga"
+  const up = st ? t("{h}j {m}m", { h: Math.floor(st.uptime / 3600), m: Math.floor((st.uptime % 3600) / 60) }) : "…"
+  const svc = !st ? "…" : st.service.managed ? "launchd" : st.service.installed ? t("terpasang, tidak dipakai") : st.platform === "darwin" ? t("belum dipasang") : "—"
+  const awake = !st ? "…" : !st.awake.supported ? t("tidak tersedia") : !st.awake.enabled ? t("mati") : st.awake.active ? t("aktif · {n} tugas", { n: st.awake.running }) : t("siaga")
 
   async function save() {
     setBusy(true)
     try {
       const d = await saveConfig(c)
       onSaved(d.config)
-      toast({ title: "Mode jalan disimpan", description: c.mode === config.mode ? undefined : `Pasang servicenya: ${MODES[c.mode].cmd}`, tone: "success" })
+      toast({ title: t("Mode jalan disimpan"), description: c.mode === config.mode ? undefined : t("Pasang servicenya: {cmd}", { cmd: MODES[c.mode].cmd }), tone: "success" })
     } catch (e) {
-      toast({ title: "Gagal menyimpan", description: (e as Error).message, tone: "error" })
+      toast({ title: t("Gagal menyimpan"), description: (e as Error).message, tone: "error" })
     } finally {
       setBusy(false)
     }
@@ -932,46 +971,45 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
     <div className="grid gap-6">
       <div className="grid gap-3 sm:grid-cols-4">
         {[
-          ["Status", st === null ? "…" : st ? (st.prod ? "berjalan" : "berjalan (dev)") : "bermasalah"],
-          ["Uptime proses", up],
-          ["Layanan latar", svc],
-          ["Tahan tidur", awake],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-2xl bg-surface p-3.5 ring-1 ring-border/70">
-            <div className="text-xs text-muted-foreground">{k}</div>
+          ["Status", st === null ? "…" : st ? (st.prod ? t("berjalan") : t("berjalan (dev)")) : t("bermasalah")],
+          [t("Uptime proses"), up],
+          [t("Layanan latar"), svc],
+          [t("Tahan tidur"), awake],
+        ].map(([label, v]) => (
+          <div key={label} className="rounded-2xl bg-surface p-3.5 ring-1 ring-border/70">
+            <div className="text-xs text-muted-foreground">{label}</div>
             <div className="mt-1 font-mono text-sm font-semibold">{v}</div>
           </div>
         ))}
       </div>
       <section className="grid gap-3">
-        <h3 className="text-sm font-bold">Mode jalan</h3>
-        <div role="radiogroup" aria-label="Mode jalan" className="grid gap-3 sm:grid-cols-3">
+        <h3 className="text-sm font-bold">{t("Mode jalan")}</h3>
+        <div role="radiogroup" aria-label={t("Mode jalan")} className="grid gap-3 sm:grid-cols-3">
           {(Object.keys(MODES) as ModeId[]).map((id) => (
             <Choice key={id} on={c.mode === id} onClick={() => setC({ ...c, mode: id })} className="p-3.5">
               <b>{MODES[id].label}</b>
               <span className="font-mono text-xs text-muted-foreground">{MODES[id].unit}</span>
-              <span className="text-xs text-muted-foreground">{MODES[id].note}</span>
+              <span className="text-xs text-muted-foreground">{t(MODES[id].note)}</span>
             </Choice>
           ))}
         </div>
         {c.mode === "mac" && (
           <label className="flex items-center gap-3">
             <Switch checked={c.keepAwake} onCheckedChange={(v) => setC({ ...c, keepAwake: v })} />
-            <span className="text-sm">Tahan Mac tetap bangun selama ada tugas (caffeinate)</span>
+            <span className="text-sm">{t("Tahan Mac tetap bangun selama ada tugas (caffeinate)")}</span>
           </label>
         )}
         {c.mode === "mac" && (
           <p className="text-xs text-muted-foreground">
-            Layar tetap boleh mati dan Mac tidur lagi setelah antrean kosong. Menutup lid tetap membuat Mac tidur, kecuali dicolok listrik dengan layar eksternal. Setelah bangun, harness melanjutkan antrean dan
-            mengabari di chat. Bila server mati di tengah tugas, tugas itu diulang otomatis (maks 2 kali) dengan catatan agar agent memeriksa pekerjaan setengah jadi.
+            {t("Layar tetap boleh mati dan Mac tidur lagi setelah antrean kosong. Menutup lid tetap membuat Mac tidur, kecuali dicolok listrik dengan layar eksternal. Setelah bangun, harness melanjutkan antrean dan mengabari di chat. Bila server mati di tengah tugas, tugas itu diulang otomatis (maks 2 kali) dengan catatan agar agent memeriksa pekerjaan setengah jadi.")}
           </p>
         )}
         {c.mode === "vps" && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Alamat Tailscale" htmlFor="sv-tail">
+            <Field label={t("Alamat Tailscale")} htmlFor="sv-tail">
               <Input id="sv-tail" className="font-mono" value={c.tailnet} placeholder="harness.nama-tailnet.ts.net" onChange={(e) => setC({ ...c, tailnet: e.target.value })} />
             </Field>
-            <Field label="Peran" htmlFor="sv-role" hint="Standby mengambil alih bila primary mati (Tahap 8).">
+            <Field label={t("Peran")} htmlFor="sv-role" hint={t("Standby mengambil alih bila primary mati (Tahap 8).")}>
               <div className="flex gap-2" id="sv-role">
                 {(["primary", "standby"] as const).map((r) => (
                   <Button key={r} size="sm" variant={c.role === r ? "default" : "outline"} onClick={() => setC({ ...c, role: r })}>
@@ -984,7 +1022,7 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
         )}
       </section>
       <section className="rounded-xl bg-[#0f1716] p-4 font-mono text-[12.5px] leading-relaxed text-[#c0ebd7]">
-        <span className="text-[#9aa8a5]"># Pasang service {M.label}{c.mode === "vps" ? " (Tahap 8)" : ""}</span>
+        <span className="text-[#9aa8a5]"># {t("Pasang service {mode}", { mode: M.label })}{c.mode === "vps" ? ` (${t("Tahap 8")})` : ""}</span>
         {c.mode === "mac" && (
           <>
             <br />
@@ -996,7 +1034,7 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
         {c.mode === "mac" && (
           <>
             <br />
-            <span className="text-[#9aa8a5]"># lalu: scripts/service.sh status | logs | restart | uninstall</span>
+            <span className="text-[#9aa8a5]"># {t("lalu:")} scripts/service.sh status | logs | restart | uninstall</span>
           </>
         )}
         {c.mode === "vps" && (
@@ -1007,12 +1045,12 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
         )}
       </section>
       {st && !st.prod && st.service.installed && (
-        <p className="text-sm text-warning">Layanan terpasang, tapi halaman ini dilayani server dev. Hentikan `npm run dev` lalu `scripts/service.sh restart` agar memakai layanan.</p>
+        <p className="text-sm text-warning">{t("Layanan terpasang, tapi halaman ini dilayani server dev. Hentikan `npm run dev` lalu `scripts/service.sh restart` agar memakai layanan.")}</p>
       )}
       <div className="flex justify-end gap-2 border-t border-border pt-4">
         <Button disabled={!dirty || busy || (c.mode === "vps" && !c.tailnet.trim())} onClick={save}>
           {busy && <LoaderCircleIcon className="animate-spin" />}
-          Simpan mode
+          {t("Simpan mode")}
         </Button>
       </div>
     </div>

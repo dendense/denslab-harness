@@ -20,6 +20,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     const tools = await listMcpTools(app.mcp)
     return NextResponse.json({ ok: true, tools: tools.map((t) => ({ ...t, blocked: HARD_BLOCK.test(t.name) })), guards: app.mcp.guards })
   } catch (e) {
-    return fail(502, `Tool ${app.name} tidak bisa dibaca: ${(e as Error).message}`)
+    return fail(502, "Tool {app} tidak bisa dibaca: " + (e as Error).message, { app: app.name })
   }
 }

@@ -11,13 +11,15 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useStore, type HarnessStore } from "@/lib/client/harness-store"
+import { useT } from "@/lib/client/i18n"
+import { k } from "@/lib/i18n"
 import type { SkillDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 type LibSkill = Omit<SkillDTO, "content"> & { size: number; agents: string[] }
 type Found = { name: string; description: string; source: string; path: string; size: number; imported: boolean }
 
-const SOURCE: Record<string, string> = { custom: "buatan sendiri", "claude-code": "Claude Code", agents: "~/.agents", codex: "Codex", plugin: "plugin" }
+const SOURCE: Record<string, string> = { custom: k("buatan sendiri"), "claude-code": "Claude Code", agents: "~/.agents", codex: "Codex", plugin: "plugin" }
 const kb = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)} KB` : `${n} B`)
 
 async function call(url: string, method: string, body?: unknown) {
@@ -30,6 +32,7 @@ async function call(url: string, method: string, body?: unknown) {
 export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: React.ReactNode }) {
   useStore(store)
   const toast = useToast()
+  const t = useT()
   const [lib, setLib] = React.useState<LibSkill[] | null>(null)
   const [found, setFound] = React.useState<Found[]>([])
   const [busy, setBusy] = React.useState(false)
@@ -43,9 +46,9 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
       setLib(d.skills)
       setFound(d.available)
     } catch (e) {
-      toast({ title: "Gagal memuat skill", description: (e as Error).message, tone: "error" })
+      toast({ title: t("Gagal memuat skill"), description: (e as Error).message, tone: "error" })
     }
-  }, [toast])
+  }, [toast, t])
   React.useEffect(() => {
     const t = setTimeout(load, 0)
     return () => clearTimeout(t)
@@ -57,7 +60,7 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
       await fn()
       await load()
     } catch (e) {
-      toast({ title: "Gagal", description: (e as Error).message, tone: "error" })
+      toast({ title: t("Gagal"), description: (e as Error).message, tone: "error" })
     } finally {
       setBusy(false)
     }
@@ -76,7 +79,7 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
       const d = await call("/api/skills", "POST", { import: [...pick] })
       setPick(new Set())
       const cut = d.added.filter((x: { truncated: boolean }) => x.truncated).length
-      toast({ title: `${d.added.length} skill diimpor`, description: cut ? `${cut} skill dipotong karena lebih dari 40 ribu karakter.` : "Pilih agent yang memakainya di daftar pustaka.", tone: "success" })
+      toast({ title: t("{n} skill diimpor", { n: d.added.length }), description: cut ? t("{n} skill dipotong karena lebih dari 40 ribu karakter.", { n: cut }) : t("Pilih agent yang memakainya di daftar pustaka."), tone: "success" })
     })
 
   const openEdit = (id: string) =>
@@ -90,29 +93,29 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
   return (
     <div className="grid gap-6">
       <section className="grid gap-2">
-        <h3 className="text-sm font-bold">Kemampuan bawaan</h3>
+        <h3 className="text-sm font-bold">{t("Kemampuan bawaan")}</h3>
         {builtin}
       </section>
 
       <section className="grid gap-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-bold">Pustaka skill {lib && <span className="font-normal text-muted-foreground">· {lib.length}</span>}</h3>
+          <h3 className="text-sm font-bold">{t("Pustaka skill")} {lib && <span className="font-normal text-muted-foreground">· {lib.length}</span>}</h3>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setEdit("new")}>
             <PlusIcon />
-            Tambah skill
+            {t("Tambah skill")}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">Isi skill disisipkan ke instruksi agent yang dicentang, untuk Claude maupun Codex. Aturan akses file dan keamanan harness tetap berlaku. Makin banyak skill, makin banyak token per run.</p>
+        <p className="text-xs text-muted-foreground">{t("Isi skill disisipkan ke instruksi agent yang dicentang, untuk Claude maupun Codex. Aturan akses file dan keamanan harness tetap berlaku. Makin banyak skill, makin banyak token per run.")}</p>
         {edit && <SkillEditor skill={edit === "new" ? null : edit} busy={busy} onCancel={() => setEdit(null)} onSave={(v) => run(async () => {
           if (edit === "new") await call("/api/skills", "POST", { create: v })
           else await call(`/api/skills/${edit.id}`, "PATCH", v)
           setEdit(null)
-          toast({ title: edit === "new" ? `Skill ${v.name} ditambahkan` : `Skill ${v.name} disimpan`, tone: "success" })
+          toast({ title: edit === "new" ? t("Skill {name} ditambahkan", { name: v.name }) : t("Skill {name} disimpan", { name: v.name }), tone: "success" })
         })} />}
         {lib === null ? (
-          <p className="text-sm text-muted-foreground">Memuat…</p>
+          <p className="text-sm text-muted-foreground">{t("Memuat…")}</p>
         ) : lib.length === 0 ? (
-          <p className="rounded-2xl bg-surface p-4 text-center text-sm text-muted-foreground ring-1 ring-border/70">Belum ada skill. Tambah sendiri atau impor dari Mac di bawah.</p>
+          <p className="rounded-2xl bg-surface p-4 text-center text-sm text-muted-foreground ring-1 ring-border/70">{t("Belum ada skill. Tambah sendiri atau impor dari Mac di bawah.")}</p>
         ) : (
           <ul className="grid gap-2">
             {lib.map((sk) => (
@@ -120,18 +123,18 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
                 <div className="flex items-start gap-3">
                   <span className="min-w-0 flex-1">
                     <b className="text-sm">{sk.name}</b>
-                    <Badge variant="secondary" className="ml-2 font-mono">{SOURCE[sk.source] ?? sk.source}</Badge>
-                    <span className="ml-2 font-mono text-[11px] text-muted-foreground">{kb(sk.size)}{sk.truncated ? " · dipotong" : ""}</span>
+                    <Badge variant="secondary" className="ml-2 font-mono">{t(SOURCE[sk.source] ?? sk.source)}</Badge>
+                    <span className="ml-2 font-mono text-[11px] text-muted-foreground">{kb(sk.size)}{sk.truncated ? ` · ${t("dipotong")}` : ""}</span>
                     {sk.description && <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{sk.description}</span>}
                   </span>
-                  <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => openEdit(sk.id)} aria-label={`Ubah ${sk.name}`} title="Ubah">
+                  <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => openEdit(sk.id)} aria-label={t("Ubah {name}", { name: sk.name })} title={t("Ubah")}>
                     <PencilIcon />
                   </Button>
-                  <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => run(async () => { await call(`/api/skills/${sk.id}`, "DELETE"); toast({ title: `Skill ${sk.name} dihapus`, tone: "success" }) })} aria-label={`Hapus ${sk.name}`} title="Hapus">
+                  <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => run(async () => { await call(`/api/skills/${sk.id}`, "DELETE"); toast({ title: t("Skill {name} dihapus", { name: sk.name }), tone: "success" }) })} aria-label={t("Hapus {name}", { name: sk.name })} title={t("Hapus")}>
                     <Trash2Icon />
                   </Button>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Agent yang memakai ${sk.name}`}>
+                <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("Agent yang memakai {name}", { name: sk.name })}>
                   {store.agents.map((a) => {
                     const on = a.skillIds.includes(sk.id)
                     return (
@@ -156,14 +159,14 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
 
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-bold">Impor dari Mac <span className="font-normal text-muted-foreground">· {found.length} ditemukan</span></h3>
+          <h3 className="text-sm font-bold">{t("Impor dari Mac")} <span className="font-normal text-muted-foreground">· {t("{n} ditemukan", { n: found.length })}</span></h3>
           <Button size="sm" disabled={busy || pick.size === 0} onClick={importPicked}>
             {busy ? <LoaderCircleIcon className="animate-spin" /> : <DownloadIcon />}
-            Impor {pick.size || ""} skill
+            {pick.size ? t("Impor {n} skill", { n: pick.size }) : t("Impor skill")}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">Dari ~/.claude/skills, ~/.agents/skills, ~/.codex/skills dan plugin Claude Code. Yang diambil hanya isi SKILL.md; file pendukung di foldernya tidak ikut. Impor ulang memperbarui isinya.</p>
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari skill… (caveman, design, figma)" aria-label="Cari skill untuk diimpor" />
+        <p className="text-xs text-muted-foreground">{t("Dari ~/.claude/skills, ~/.agents/skills, ~/.codex/skills dan plugin Claude Code. Yang diambil hanya isi SKILL.md; file pendukung di foldernya tidak ikut. Impor ulang memperbarui isinya.")}</p>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Cari skill… (caveman, design, figma)")} aria-label={t("Cari skill untuk diimpor")} />
         <ul className="grid max-h-80 gap-1 overflow-y-auto pr-1">
           {shown.map((f) => (
             <li key={f.path}>
@@ -183,15 +186,15 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
                 <span className="min-w-0 flex-1">
                   <span className="text-sm font-medium">{f.name}</span>
                   <span className="ml-2 font-mono text-[11px] text-muted-foreground">
-                    {SOURCE[f.source] ?? f.source} · {kb(f.size)}
-                    {f.imported ? " · sudah di pustaka" : ""}
+                    {t(SOURCE[f.source] ?? f.source)} · {kb(f.size)}
+                    {f.imported ? ` · ${t("sudah di pustaka")}` : ""}
                   </span>
                   {f.description && <span className="line-clamp-1 block text-xs text-muted-foreground">{f.description}</span>}
                 </span>
               </label>
             </li>
           ))}
-          {shown.length === 0 && <li className="p-2 text-sm text-muted-foreground">Tidak ada skill yang cocok.</li>}
+          {shown.length === 0 && <li className="p-2 text-sm text-muted-foreground">{t("Tidak ada skill yang cocok.")}</li>}
         </ul>
       </section>
     </div>
@@ -199,6 +202,7 @@ export function SkillsTab({ store, builtin }: { store: HarnessStore; builtin: Re
 }
 
 function SkillEditor({ skill, busy, onSave, onCancel }: { skill: SkillDTO | null; busy: boolean; onSave: (v: { name: string; description: string; content: string }) => void; onCancel: () => void }) {
+  const t = useT()
   const [v, setV] = React.useState({ name: skill?.name ?? "", description: skill?.description ?? "", content: skill?.content ?? "" })
   return (
     <form
@@ -208,28 +212,28 @@ function SkillEditor({ skill, busy, onSave, onCancel }: { skill: SkillDTO | null
         onSave(v)
       }}
     >
-      <h4 className="text-sm font-bold">{skill ? `Ubah ${skill.name}` : "Skill baru"}</h4>
+      <h4 className="text-sm font-bold">{skill ? t("Ubah {name}", { name: skill.name }) : t("Skill baru")}</h4>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor="sk-name">Nama</Label>
+          <Label htmlFor="sk-name">{t("Nama")}</Label>
           <Input id="sk-name" value={v.name} maxLength={60} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="analisa-smc" />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="sk-desc">Kapan dipakai</Label>
-          <Input id="sk-desc" value={v.description} maxLength={400} onChange={(e) => setV({ ...v, description: e.target.value })} placeholder="Saat menganalisa Order Block dan FVG" />
+          <Label htmlFor="sk-desc">{t("Kapan dipakai")}</Label>
+          <Input id="sk-desc" value={v.description} maxLength={400} onChange={(e) => setV({ ...v, description: e.target.value })} placeholder={t("Saat menganalisa Order Block dan FVG")} />
         </div>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="sk-content">Isi (markdown)</Label>
-        <Textarea id="sk-content" rows={10} className="font-mono text-xs" value={v.content} maxLength={40000} onChange={(e) => setV({ ...v, content: e.target.value })} placeholder={"# Cara kerja\n\n1. …"} />
-        <span className="text-xs text-muted-foreground">{v.content.length.toLocaleString("id-ID")} / 40.000 karakter{skill?.path ? ` · asal: ${skill.path}` : ""}</span>
+        <Label htmlFor="sk-content">{t("Isi (markdown)")}</Label>
+        <Textarea id="sk-content" rows={10} className="font-mono text-xs" value={v.content} maxLength={40000} onChange={(e) => setV({ ...v, content: e.target.value })} placeholder={t("# Cara kerja\n\n1. …")} />
+        <span className="text-xs text-muted-foreground">{t("{n} / 40.000 karakter", { n: v.content.length })}{skill?.path ? ` · ${t("asal")}: ${skill.path}` : ""}</span>
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Batal
+          {t("Batal")}
         </Button>
         <Button type="submit" disabled={busy || !v.name.trim() || !v.content.trim()}>
-          Simpan
+          {t("Simpan")}
         </Button>
       </div>
     </form>

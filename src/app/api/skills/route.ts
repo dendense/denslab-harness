@@ -64,7 +64,7 @@ export async function POST(req: Request) {
     }
   }
   const next = [...lib.filter((s) => !added.some((a) => a.id === s.id)), ...added]
-  if (next.length > SKILLS_MAX) return fail(400, `Pustaka penuh (maks ${SKILLS_MAX} skill)`)
+  if (next.length > SKILLS_MAX) return fail(400, "Pustaka penuh (maks {max} skill)", { max: SKILLS_MAX })
   saveSkills(next)
   return NextResponse.json({ ok: true, added: added.map((s) => ({ id: s.id, name: s.name, truncated: s.truncated })) })
 }

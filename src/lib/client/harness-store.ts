@@ -14,7 +14,7 @@ async function call(url: string, method: string, body?: unknown): Promise<{ ok: 
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
     return { ok: res.ok, status: res.status, data }
   } catch {
-    return { ok: false, status: 0, data: { error: "Server tidak bisa dihubungi" } }
+    return { ok: false, status: 0, data: { error: "Server tidak bisa dihubungi." } }
   }
 }
 

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Kbd } from "@/components/ui/kbd"
 import { formatCombo, matchCombo, parseShortcut, type Shortcut } from "./parse"
+import { tt } from "@/lib/client/i18n"
 
 /*
  * Keyboard shortcuts with a help panel.
@@ -126,7 +127,7 @@ export function ShortcutKeys({ keys, className }: { keys: string; className?: st
  * Collects shortcuts for the help panel and opens it with "?".
  * Put it near the root, inside your theme provider.
  */
-export function HotkeysProvider({ children, title = "Pintasan keyboard" }: { children: React.ReactNode; title?: string }) {
+export function HotkeysProvider({ children, title }: { children: React.ReactNode; title?: string }) {
   const [list, setList] = React.useState<Registered[]>([])
   const [open, setOpen] = React.useState(false)
   const api = React.useMemo(
@@ -154,7 +155,7 @@ export function ShortcutHelp({
   open,
   onOpenChange,
   hotkeys,
-  title = "Pintasan keyboard",
+  title,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -173,7 +174,7 @@ export function ShortcutHelp({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{title ?? tt("Pintasan keyboard")}</DialogTitle>
           <DialogDescription>Shortcuts on this screen. They do nothing while you type in a field.</DialogDescription>
         </DialogHeader>
         <div className="-mx-1 max-h-[60dvh] overflow-y-auto px-1">

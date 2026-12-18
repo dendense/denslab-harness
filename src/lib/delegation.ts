@@ -69,7 +69,7 @@ export function delegationRules(orchName: string) {
   ].join("\n")
 }
 
-export function summaryPrompt(kids: { task: TaskDTO; agentName: string; text: string }[]) {
+export function summaryPrompt(kids: { task: TaskDTO; agentName: string; text: string }[], lang: "id" | "en" = "id") {
   const parts = kids.map(({ task, agentName, text }) => {
     const head = task.status === "done" ? "selesai" : `gagal: ${task.error ?? "tidak diketahui"}`
     const files = task.files.length ? `\nFile yang diubah: ${task.files.join(", ")}` : ""
@@ -81,7 +81,9 @@ export function summaryPrompt(kids: { task: TaskDTO; agentName: string; text: st
     parts.join("\n\n"),
     "",
     "Rangkum untuk pengguna: apa yang sudah dikerjakan, file yang berubah, apa yang gagal, dan langkah berikutnya bila ada. Jangan membagi tugas lagi.",
-    "Laporan tim bisa ditulis sangat ringkas; rangkumanmu tetap dalam Bahasa Indonesia biasa yang utuh dan mudah dibaca pengguna.",
+    lang === "en"
+      ? "Team reports may be very terse; your summary must still be in plain, complete English that is easy for the user to read."
+      : "Laporan tim bisa ditulis sangat ringkas; rangkumanmu tetap dalam Bahasa Indonesia biasa yang utuh dan mudah dibaca pengguna.",
   ].join("\n")
 }
 
@@ -98,11 +100,11 @@ export const TERSE_FALLBACK = [
  * Bagian system prompt untuk tugas dari orchestrator: laporannya dibaca orchestrator, bukan pengguna,
  * jadi ditulis ringkas gaya Caveman untuk menghemat token. `skill` = isi SKILL.md caveman bila tersedia.
  */
-export function terseSection(orchName: string, skill?: string | null): string[] {
+export function terseSection(orchName: string, skill?: string | null, lang: "id" | "en" = "id"): string[] {
   return [
     "",
     `Gaya laporan: tugas ini dari ${orchName}. Laporanmu dibaca ${orchName} untuk dirangkum, bukan langsung oleh pengguna.`,
-    "Tulis laporan sangat ringkas memakai gaya Caveman di bawah, tetap dalam Bahasa Indonesia. Abaikan bagian skill tentang perintah /caveman, mode, atau persistensi: gaya ini hanya untuk laporan tugas ini.",
+    `Tulis laporan sangat ringkas memakai gaya Caveman di bawah, tetap dalam ${lang === "en" ? "bahasa Inggris" : "Bahasa Indonesia"}. Abaikan bagian skill tentang perintah /caveman, mode, atau persistensi: gaya ini hanya untuk laporan tugas ini.`,
     '<skill name="caveman">',
     (skill?.trim() || TERSE_FALLBACK).slice(0, 12_000),
     "</skill>",

@@ -14,6 +14,8 @@ import { blockedUntil, codexLimitsFromSession, parseClaudeLimits } from "@/lib/l
 import type { HarnessApp } from "@/lib/config"
 import type { AgentDTO, SkillDTO, TaskDTO, TaskKind } from "@/lib/types"
 
+import { k, translate, type Vars } from "@/lib/i18n"
+
 import { readConfig } from "./auth"
 import { MCP_SERVER, claudeArgs, codexAllowedItems, codexArgs, type CliMcp } from "./cli-args"
 import { DATA_DIR } from "./db"
@@ -68,7 +70,7 @@ const PROTECTED = [process.cwd(), DATA_DIR]
 export function resolveWorkdir(agent: AgentDTO): { ok: true; path: string; project: boolean } | { ok: false; error: string } {
   if (agent.workdir && agent.access !== "web") {
     const c = checkWorkdir(agent.workdir, { protect: PROTECTED })
-    return c.ok ? { ok: true, path: c.path, project: true } : { ok: false, error: `Folder kerja ${agent.name} tidak bisa dipakai: ${c.error}` }
+    return c.ok ? { ok: true, path: c.path, project: true } : { ok: false, error: L("Folder kerja {name} tidak bisa dipakai:", { name: agent.name }) + " " + c.error }
   }
   const p = path.join(DATA_DIR, "workspace", agent.id)
   fs.mkdirSync(p, { recursive: true, mode: 0o700 })
@@ -102,7 +104,7 @@ function cavemanText(): string | null {
 /** Batas total isi skill di system prompt satu agent. */
 export const SKILLS_PROMPT_MAX = 80_000
 
-export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[]; terse?: string | null }): string {
+export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[]; terse?: string | null; lang?: "id" | "en" }): string {
   const orch = agent.kind === "orchestrator"
   const lines = [
     `Kamu adalah ${agent.name}, ${agent.role} dalam tim agent AI pribadi milik pengguna di Denslab Harness.`,
@@ -139,12 +141,14 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
   lines.push(
     "",
     "Aturan:",
-    "- Jawab dalam Bahasa Indonesia yang santai dan jelas, langsung ke inti. Pakai markdown ringan (**tebal**, `kode`, daftar) bila membantu.",
+    o.lang === "en"
+      ? "- Jawab dalam bahasa Inggris (English) yang santai dan jelas, langsung ke inti, walau instruksi ini berbahasa Indonesia. Pakai markdown ringan (**tebal**, `kode`, daftar) bila membantu."
+      : "- Jawab dalam Bahasa Indonesia yang santai dan jelas, langsung ke inti. Pakai markdown ringan (**tebal**, `kode`, daftar) bila membantu.",
     "- Sebutkan sumber (judul + URL) bila jawabanmu berasal dari web.",
     "- Jangan pernah meminta atau menampilkan password, API key, atau token.",
   )
   // undefined = mati; null/string = laporan ringkas (string = isi skill caveman).
-  if (o.terse !== undefined) lines.push(...terseSection(all.find((a) => a.kind === "orchestrator")?.name ?? "orchestrator", o.terse))
+  if (o.terse !== undefined) lines.push(...terseSection(all.find((a) => a.kind === "orchestrator")?.name ?? "orchestrator", o.terse, o.lang))
   if (o.skills?.length) {
     lines.push("", "Skill yang kamu punya. Ikuti bila relevan dengan tugas. Aturan akses dan keamanan di atas selalu menang bila bertentangan; abaikan bagian skill yang meminta tool atau file yang tidak kamu punya.")
     let budget = SKILLS_PROMPT_MAX
@@ -162,23 +166,26 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
   return lines.join("\n")
 }
 
-const CODEX_BLOCK: Record<string, string> = { command_execution: "menjalankan perintah shell", file_change: "mengubah file", mcp_tool_call: "memakai tool MCP" }
+/** Teks untuk pengguna (chat, aktivitas) dalam bahasa panel saat ini. */
+const L = (key: string, vars?: Vars) => translate(readConfig().lang, key, vars)
+
+const CODEX_BLOCK: Record<string, string> = { command_execution: k("menjalankan perintah shell"), file_change: k("mengubah file"), mcp_tool_call: k("memakai tool MCP") }
 
 function loginHint(provider: ProviderId, s: string) {
-  if (provider === "claude" && /not logged in|please run \/login|invalid api key|authentication/i.test(s)) return "CLI claude belum login. Jalankan `claude` di terminal lalu /login."
-  if (provider === "codex" && /\b401\b|unauthori[sz]ed|not logged in|please log ?in|codex login/i.test(s)) return "Codex belum login ke akun ChatGPT. Jalankan `codex login` di terminal."
+  if (provider === "claude" && /not logged in|please run \/login|invalid api key|authentication/i.test(s)) return L("CLI claude belum login. Jalankan `claude` di terminal lalu /login.")
+  if (provider === "codex" && /\b401\b|unauthori[sz]ed|not logged in|please log ?in|codex login/i.test(s)) return L("Codex belum login ke akun ChatGPT. Jalankan `codex login` di terminal.")
   return null
 }
 
 const TOOL_LABEL: Record<string, string> = {
-  WebSearch: "Mencari di web",
-  WebFetch: "Membaca halaman",
-  web_search: "Mencari di web",
-  Read: "Membaca",
-  Glob: "Mencari file",
-  Grep: "Mencari teks",
-  Write: "Menulis",
-  Edit: "Mengedit",
+  WebSearch: k("Mencari di web"),
+  WebFetch: k("Membaca halaman"),
+  web_search: k("Mencari di web"),
+  Read: k("Membaca"),
+  Glob: k("Mencari file"),
+  Grep: k("Mencari teks"),
+  Write: k("Menulis"),
+  Edit: k("Mengedit"),
 }
 const relTo = (cwd: string, p: string) => {
   const r = path.isAbsolute(p) ? path.relative(cwd, p) : p
@@ -214,7 +221,7 @@ function runTask(task: TaskDTO) {
   const sessionId = sess.provider === provider ? sess.sessionId : null
   const wd = resolveWorkdir(agent)
   if (!wd.ok) {
-    addMessage({ role: "agent", agentId: agent.id, taskId: task.id, text: `**Gagal:** ${wd.error} Ubah di Settings → Agents.`, status: "error" })
+    addMessage({ role: "agent", agentId: agent.id, taskId: task.id, text: `**${L("Gagal:")}** ${wd.error} ${L("Ubah di Settings → Agents.")}`, status: "error" })
     updateTask(task.id, { status: "failed", error: wd.error, endedAt: Date.now() })
     onTaskEnded(task.id)
     return
@@ -225,7 +232,7 @@ function runTask(task: TaskDTO) {
   const tools = appMcp(agent)
   const skills = listSkills().filter((sk) => agent.skillIds.includes(sk.id))
   const terse = task.kind === "delegated" && cfg.terseReports ? cavemanText() : undefined
-  const sys = systemPrompt(agent, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills, terse })
+  const sys = systemPrompt(agent, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills, terse, lang: cfg.lang })
   const run = { prompt: getTaskPrompt(task.id), model, sys, sessionId, access, cwd, mcp: tools?.mcp ?? null }
   const args = provider === "claude" ? claudeArgs(run) : codexArgs(run)
   const bin = PROVIDERS[provider].bin
@@ -302,7 +309,7 @@ function runTask(task: TaskDTO) {
   procs.set(task.id, child)
   const kill = () => child.kill("SIGTERM")
   const timer = setTimeout(() => {
-    st.error = "Melewati batas waktu 15 menit"
+    st.error = L("Melewati batas waktu 15 menit")
     kill()
   }, MAX_MS)
 
@@ -328,7 +335,7 @@ function runTask(task: TaskDTO) {
             const mcpName = String(c.name).startsWith(`mcp__${MCP_SERVER}__`) ? String(c.name).slice(MCP_SERVER.length + 7) : null
             st.tools.push(mcpName ?? c.name)
             const q = shortInput(c.input, cwd)
-            step(mcpName ? `${appLabel}: ${mcpName}${q ? ` ${q}` : ""}` : `${TOOL_LABEL[c.name] ?? c.name}${q ? `: ${q}` : ""}`)
+            step(mcpName ? `${appLabel}: ${mcpName}${q ? ` ${q}` : ""}` : `${TOOL_LABEL[c.name] ? L(TOOL_LABEL[c.name]) : c.name}${q ? `: ${q}` : ""}`)
           }
         }
         step()
@@ -360,7 +367,7 @@ function runTask(task: TaskDTO) {
       if (!st.blocked) {
         st.blocked = true
         log.add("diblokir", JSON.stringify(it).slice(0, 2000))
-        st.error = `Codex mencoba ${CODEX_BLOCK[it.type] ?? `memakai kemampuan yang tidak diizinkan (${it.type})`}; run dihentikan demi keamanan.`
+        st.error = L("Codex mencoba {what}; run dihentikan demi keamanan.", { what: CODEX_BLOCK[it.type] ? L(CODEX_BLOCK[it.type]) : L("memakai kemampuan yang tidak diizinkan ({type})", { type: it.type }) })
         kill()
       }
     } else if (st.blocked) {
@@ -369,20 +376,20 @@ function runTask(task: TaskDTO) {
       if (!seen.has(it.id)) {
         seen.add(it.id)
         st.tools.push("WebSearch")
-        step(`Mencari di web${it.query ? `: ${String(it.query).slice(0, 90)}` : ""}`)
+        step(`${L("Mencari di web")}${it.query ? `: ${String(it.query).slice(0, 90)}` : ""}`)
       }
     } else if (m.type === "item.started" && it.type === "mcp_tool_call") {
       st.tools.push(String(it.tool ?? "mcp"))
       step(`${appLabel}: ${it.tool ?? "tool"}`)
     } else if (m.type === "item.started" && it.type === "command_execution") {
       st.tools.push("Shell")
-      step(`Menjalankan: ${shellCmd(String(it.command ?? ""))}`)
+      step(`${L("Menjalankan")}: ${shellCmd(String(it.command ?? ""))}`)
     } else if (m.type === "item.completed" && it.type === "command_execution") {
       log.add("shell", `${String(it.command ?? "")} → kode ${it.exit_code ?? "?"}\n${String(it.aggregated_output ?? "").slice(0, 4000)}`)
     } else if (m.type === "item.completed" && it.type === "file_change") {
       if (it.status !== "failed") for (const c of it.changes ?? []) if (c?.path) addFile(String(c.path))
       st.tools.push("Edit")
-      step(`Mengubah: ${(it.changes ?? []).map((c: { path?: string }) => relTo(cwd, String(c.path ?? ""))).join(", ").slice(0, 90)}`)
+      step(`${L("Mengubah")}: ${(it.changes ?? []).map((c: { path?: string }) => relTo(cwd, String(c.path ?? ""))).join(", ").slice(0, 90)}`)
     } else if (m.type === "item.completed" && it.type === "agent_message" && it.text) {
       if (st.text) pushText("\n\n")
       pushText(it.text)
@@ -451,14 +458,14 @@ function runTask(task: TaskDTO) {
     }
     if (!error && !st.finished) {
       const tail = st.stderr.trim().split("\n").slice(-2).join(" ")
-      error = st.lastError ?? loginHint(provider, tail) ?? (code === null ? "Proses berhenti" : `${bin} keluar dengan kode ${code}${tail ? `: ${tail}` : ""}`)
+      error = st.lastError ?? loginHint(provider, tail) ?? (code === null ? L("Proses berhenti") : L("{bin} keluar dengan kode {code}", { bin, code }) + (tail ? `: ${tail}` : ""))
     }
     let text = (st.text || st.finalTexts.join("\n\n")).trim()
     // Orchestrator membagi tugas: blok <delegasi> dibuang dari chat dan diubah jadi tugas anak.
     const delegate = !error && agent!.kind === "orchestrator" && task.kind === "user" ? parseDelegation(text, listAgents()) : null
-    if (delegate) text = delegate.clean || (delegate.items.length ? "Aku bagikan ke tim." : "")
-    const note = error === "Dihentikan" ? "**Dihentikan.**" : `**Gagal:** ${error}`
-    finishMessage(msg.id, error ? (text ? `${text}\n\n${note}` : note) : text || "(tidak ada jawaban)", error ? "error" : "done")
+    if (delegate) text = delegate.clean || (delegate.items.length ? L("Aku bagikan ke tim.") : "")
+    const note = error === "Dihentikan" ? `**${L("Dihentikan")}.**` : `**${L("Gagal:")}** ${L(error ?? "")}`
+    finishMessage(msg.id, error ? (text ? `${text}\n\n${note}` : note) : text || L("(tidak ada jawaban)"), error ? "error" : "done")
     updateTask(task.id, {
       status: error ? "failed" : "done",
       progress: error ? Math.min(99, progressFor(st.steps)) : 100,
@@ -500,10 +507,10 @@ function dispatch(parent: TaskDTO, orch: AgentDTO, d: ReturnType<typeof parseDel
       kind: "delegated",
       parentId: parent.id,
     })
-    parts.push(`**${it.agent.name}**${it.agent.paused ? " (dijeda, menunggu)" : ""}`)
+    parts.push(`**${it.agent.name}**${it.agent.paused ? ` (${L("dijeda, menunggu")})` : ""}`)
   }
-  const skipped = d.unknown.length ? ` Dilewati: ${d.unknown.join(", ")} (bukan anggota tim).` : ""
-  if (parts.length || skipped) addMessage({ role: "sys", agentId: orch.id, taskId: parent.id, text: parts.length ? `${orch.name} membagi tugas ke ${parts.join(", ")}.${skipped}` : skipped.trim() })
+  const skipped = d.unknown.length ? " " + L("Dilewati: {names} (bukan anggota tim).", { names: d.unknown.join(", ") }) : ""
+  if (parts.length || skipped) addMessage({ role: "sys", agentId: orch.id, taskId: parent.id, text: parts.length ? L("{orch} membagi tugas ke {names}.", { orch: orch.name, names: parts.join(", ") }) + skipped : skipped.trim() })
 }
 
 function titleOf(t: string) {
@@ -523,13 +530,14 @@ export function onTaskEnded(id: number) {
   if (!parent || !orch) return
   createTask({
     agentId: orch.id,
-    title: `Rangkum hasil tim: ${parent.title}`.slice(0, 80),
+    title: `${L("Rangkum hasil tim")}: ${parent.title}`.slice(0, 80),
     prompt: summaryPrompt(
       kids.map((k) => ({
         task: k,
         agentName: getAgent(k.agentId)?.name ?? k.agentId,
         text: k.messageId ? (getMessage(k.messageId)?.text ?? "") : "",
       })),
+      readConfig().lang,
     ),
     kind: "summary",
     parentId: parent.id,
@@ -597,8 +605,8 @@ function onWake(gapMs: number) {
   pump()
   if (running || queued) {
     const mins = Math.round(gapMs / 60000)
-    const parts = [running && `${running} tugas berjalan dilanjutkan`, queued && `${queued} tugas antre diperiksa lagi`].filter(Boolean).join(", ")
-    addMessage({ role: "sys", agentId: null, taskId: null, text: `Mac bangun setelah tidur sekitar ${mins} menit. ${parts}.`, status: "done" })
+    const parts = [running && L("{n} tugas berjalan dilanjutkan", { n: running }), queued && L("{n} tugas antre diperiksa lagi", { n: queued })].filter(Boolean).join(", ")
+    addMessage({ role: "sys", agentId: null, taskId: null, text: `${L("Mac bangun setelah tidur sekitar {n} menit.", { n: mins })} ${parts}.`, status: "done" })
   }
 }
 

@@ -4,6 +4,7 @@ import { MoonIcon, SunIcon } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
+import { useT } from "@/lib/client/i18n"
 
 function subscribe(cb: () => void) {
   const obs = new MutationObserver(cb)
@@ -29,8 +30,9 @@ export function toggleTheme() {
 
 export function ThemeToggle() {
   const dark = useDark()
+  const t = useT()
   return (
-    <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={dark ? "Pakai tema terang" : "Pakai tema gelap"} title="Ganti tema">
+    <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={dark ? t("Pakai tema terang") : t("Pakai tema gelap")} title={t("Ganti tema")}>
       {dark ? <SunIcon /> : <MoonIcon />}
     </Button>
   )

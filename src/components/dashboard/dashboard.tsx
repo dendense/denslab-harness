@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { HarnessStore, useStore } from "@/lib/client/harness-store"
+import { useT } from "@/lib/client/i18n"
 import { browserNotify } from "@/lib/client/notify"
 import { MODES, PROVIDERS, type HarnessApp, type HarnessConfig } from "@/lib/config"
 import type { TaskDTO } from "@/lib/types"
@@ -59,7 +60,7 @@ function useIdleLock(minutes: number, lock: () => void) {
 /** "(2) Denslab Harness" saat ada tugas berjalan/antre. */
 function TitleCount({ store }: { store: HarnessStore }) {
   useStore(store)
-  const n = store.tasks.filter((t) => t.status === "running" || t.status === "queued").length
+  const n = store.tasks.filter((x) => x.status === "running" || x.status === "queued").length
   React.useEffect(() => {
     const base = document.title.replace(/^\(\d+\) /, "")
     document.title = n ? `(${n}) ${base}` : base
@@ -70,6 +71,7 @@ function TitleCount({ store }: { store: HarnessStore }) {
 export function Dashboard({ initialConfig, initialApps }: { initialConfig: HarnessConfig; initialApps: HarnessApp[] }) {
   const router = useRouter()
   const toast = useToast()
+  const t = useT()
   const [config, setConfig] = React.useState(initialConfig)
   const [apps, setApps] = React.useState(initialApps)
   const [store] = React.useState(() => new HarnessStore())
@@ -89,22 +91,22 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
   // Kabari tugas yang selesai bila hasilnya tidak terlihat: tab tidak aktif → notifikasi browser; chat dilipat → toast.
   const chatHidden = React.useRef(false)
   const onTaskEnd = React.useCallback(
-    (t: TaskDTO) => {
-      const failed = t.status === "failed"
-      if (t.kind === "delegated" && !failed) return // rangkuman orchestrator yang dikabarkan
-      if (failed && t.error === "Dihentikan") return
-      const who = store.agent(t.agentId)?.name ?? "Agent"
-      const title = failed ? `${who} gagal` : `${who} selesai`
-      const body = failed ? `${t.title}: ${t.error ?? "gagal"}` : t.title
-      if (document.visibilityState === "hidden" && browserNotify(title, body, `task-${t.id}`)) return
+    (task: TaskDTO) => {
+      const failed = task.status === "failed"
+      if (task.kind === "delegated" && !failed) return // rangkuman orchestrator yang dikabarkan
+      if (failed && task.error === "Dihentikan") return
+      const who = store.agent(task.agentId)?.name ?? "Agent"
+      const title = failed ? t("{who} gagal", { who }) : t("{who} selesai", { who })
+      const body = failed ? `${task.title}: ${task.error ? t(task.error) : t("gagal")}` : task.title
+      if (document.visibilityState === "hidden" && browserNotify(title, body, `task-${task.id}`)) return
       if (document.visibilityState === "hidden" || chatHidden.current) toast({ title, description: body, tone: failed ? "error" : "success" })
     },
-    [store, toast],
+    [store, toast, t],
   )
   React.useEffect(() => {
-    store.setHandlers({ onLocked: lockIdle, onError: (text) => toast({ title: text, tone: "error" }), onTaskEnd })
+    store.setHandlers({ onLocked: lockIdle, onError: (text) => toast({ title: t(text), tone: "error" }), onTaskEnd })
     return store.connect()
-  }, [store, lockIdle, toast, onTaskEnd])
+  }, [store, lockIdle, toast, onTaskEnd, t])
 
   const [view, setView] = React.useState<View>("office")
   const [visited, setVisited] = React.useState<Set<View>>(() => new Set(["office"]))
@@ -166,14 +168,14 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
   const onConfigSaved = (c: HarnessConfig) => setConfig(c)
 
   useHotkeys([
-    { keys: "mod+b", description: "Lipat sidebar kiri", group: "Tata letak", handler: () => left.toggle(), allowInInputs: true },
-    { keys: "mod+j", description: "Lipat sidebar kanan", group: "Tata letak", handler: () => right.toggle(), allowInInputs: true },
-    { keys: "mod+.", description: "Mode fokus (lipat kedua sidebar)", group: "Tata letak", handler: focusMode, allowInInputs: true },
-    { keys: "t", description: "Buka todo", group: "Umum", handler: openTodo },
+    { keys: "mod+b", description: t("Lipat sidebar kiri"), group: t("Tata letak"), handler: () => left.toggle(), allowInInputs: true },
+    { keys: "mod+j", description: t("Lipat sidebar kanan"), group: t("Tata letak"), handler: () => right.toggle(), allowInInputs: true },
+    { keys: "mod+.", description: t("Mode fokus (lipat kedua sidebar)"), group: t("Tata letak"), handler: focusMode, allowInInputs: true },
+    { keys: "t", description: t("Buka todo"), group: t("Umum"), handler: openTodo },
     {
       keys: "/",
-      description: "Tulis perintah",
-      group: "Umum",
+      description: t("Tulis perintah"),
+      group: t("Umum"),
       handler: () => {
         right.setCollapsed(false)
         requestAnimationFrame(() => chatInput.current?.focus())
@@ -182,25 +184,25 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
   ])
 
   const commands: Command[] = [
-    { id: "v-office", label: "Buka kantor agent", group: "Panel tengah", icon: <Building2Icon />, run: () => go("office") },
-    ...apps.map((a) => ({ id: "v-" + a.id, label: `Buka ${a.name}`, group: "Panel tengah", icon: <AppWindowIcon />, run: () => go(a.id) })),
-    { id: "todo", label: "Lihat todo", group: "Panel", icon: <ListTodoIcon />, shortcut: "t", run: openTodo },
+    { id: "v-office", label: t("Buka kantor agent"), group: t("Panel tengah"), icon: <Building2Icon />, run: () => go("office") },
+    ...apps.map((a) => ({ id: "v-" + a.id, label: t("Buka {app}", { app: a.name }), group: t("Panel tengah"), icon: <AppWindowIcon />, run: () => go(a.id) })),
+    { id: "todo", label: t("Lihat todo"), group: "Panel", icon: <ListTodoIcon />, shortcut: "t", run: openTodo },
     { id: "d-settings", label: "Settings", group: "Panel", icon: <SettingsIcon />, run: () => openDialog("settings") },
-    { id: "d-agents", label: "Kelola agent", group: "Panel", icon: <UsersIcon />, keywords: ["tambah", "agent baru"], run: () => openDialog("agents") },
-    { id: "d-apps", label: "Tambah aplikasi ke panel", group: "Panel", icon: <AppWindowIcon />, keywords: ["aplikasi", "web", "iframe"], run: () => openDialog("apps") },
-    { id: "d-server", label: "Server & mode jalan", group: "Panel", icon: <ServerIcon />, keywords: ["launchd", "vps", "sleep"], run: () => openDialog("server") },
+    { id: "d-agents", label: t("Kelola agent"), group: "Panel", icon: <UsersIcon />, keywords: ["tambah", "agent baru", "add", "new agent"], run: () => openDialog("agents") },
+    { id: "d-apps", label: t("Tambah aplikasi ke panel"), group: "Panel", icon: <AppWindowIcon />, keywords: ["aplikasi", "web", "iframe", "app"], run: () => openDialog("apps") },
+    { id: "d-server", label: t("Server & mode jalan"), group: "Panel", icon: <ServerIcon />, keywords: ["launchd", "vps", "sleep"], run: () => openDialog("server") },
     {
       id: "agent",
-      label: "Lihat agent…",
+      label: t("Lihat agent…"),
       group: "Agent",
       icon: <BotIcon />,
       children: store.agents.map((a) => ({ id: "a-" + a.id, label: a.name, hint: a.role, run: () => selectAgent(a.id) })),
     },
-    { id: "l-left", label: "Lipat / buka sidebar kiri", group: "Tata letak", icon: <PanelLeftIcon />, shortcut: "mod+b", run: () => left.toggle() },
-    { id: "l-right", label: "Lipat / buka sidebar kanan", group: "Tata letak", icon: <PanelRightIcon />, shortcut: "mod+j", run: () => right.toggle() },
-    { id: "l-focus", label: "Mode fokus", group: "Tata letak", icon: <SquareIcon />, shortcut: "mod+.", run: focusMode },
-    { id: "theme", label: "Ganti tema terang / gelap", group: "Tampilan", icon: <MoonIcon />, run: toggleTheme },
-    { id: "lock", label: "Kunci panel", group: "Akun", icon: <LockIcon />, run: lock },
+    { id: "l-left", label: t("Lipat / buka sidebar kiri"), group: t("Tata letak"), icon: <PanelLeftIcon />, shortcut: "mod+b", run: () => left.toggle() },
+    { id: "l-right", label: t("Lipat / buka sidebar kanan"), group: t("Tata letak"), icon: <PanelRightIcon />, shortcut: "mod+j", run: () => right.toggle() },
+    { id: "l-focus", label: t("Mode fokus"), group: t("Tata letak"), icon: <SquareIcon />, shortcut: "mod+.", run: focusMode },
+    { id: "theme", label: t("Ganti tema terang / gelap"), group: t("Tampilan"), icon: <MoonIcon />, run: toggleTheme },
+    { id: "lock", label: t("Kunci panel"), group: t("Akun"), icon: <LockIcon />, run: lock },
   ]
 
   const P = PROVIDERS[config.provider]
@@ -209,38 +211,38 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
     <div className="flex h-dvh flex-col gap-3 overflow-hidden p-3">
       <header className="flex h-14 shrink-0 items-center gap-3 rounded-[22px] bg-card px-4 shadow-panel ring-1 ring-border/60">
         <Brand />
-        <nav aria-label="Panel tengah" className="ml-3 flex min-w-0 overflow-x-auto rounded-full bg-muted p-1">
-          {[{ id: "office", name: "Kantor" } as { id: string; name: string }, ...apps].map((t) => (
+        <nav aria-label={t("Panel tengah")} className="ml-3 flex min-w-0 overflow-x-auto rounded-full bg-muted p-1">
+          {[{ id: "office", name: t("Kantor") } as { id: string; name: string }, ...apps].map((tab) => (
             <button
-              key={t.id}
-              onClick={() => go(t.id)}
-              aria-current={current === t.id ? "page" : undefined}
-              className={cn("flex h-8 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground", current === t.id && "bg-card text-foreground shadow-sm")}
+              key={tab.id}
+              onClick={() => go(tab.id)}
+              aria-current={current === tab.id ? "page" : undefined}
+              className={cn("flex h-8 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground", current === tab.id && "bg-card text-foreground shadow-sm")}
             >
-              {t.name}
-              {t.id !== "office" && (
-                <span className={cn("size-1.5 rounded-full", health[t.id] === undefined ? "bg-muted-foreground/40" : health[t.id] ? "bg-success" : "bg-destructive")} aria-label={health[t.id] ? "berjalan" : health[t.id] === false ? "mati" : "memeriksa"} />
+              {tab.name}
+              {tab.id !== "office" && (
+                <span className={cn("size-1.5 rounded-full", health[tab.id] === undefined ? "bg-muted-foreground/40" : health[tab.id] ? "bg-success" : "bg-destructive")} aria-label={health[tab.id] ? t("berjalan") : health[tab.id] === false ? t("mati") : t("memeriksa")} />
               )}
             </button>
           ))}
         </nav>
         <button onClick={palette.toggle} className="ml-auto hidden h-9 w-[240px] shrink-0 items-center gap-2 rounded-full bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:text-foreground lg:flex">
           <CommandIcon className="size-4" />
-          Cari perintah…
+          {t("Cari perintah…")}
           <Kbd className="ml-auto">⌘K</Kbd>
         </button>
-        <Badge variant="secondary" className="hidden font-mono md:inline-flex" title={MODES[config.mode].note}>
+        <Badge variant="secondary" className="hidden font-mono md:inline-flex" title={t(MODES[config.mode].note)}>
           {MODES[config.mode].label} · {MODES[config.mode].sub}
         </Badge>
         <Badge variant="outline" className="hidden gap-1.5 md:inline-flex">
           <span className="size-2 rounded-full" style={{ background: P.color }} />
           {P.label} · {config.model}
         </Badge>
-        <Button variant="ghost" size="icon-sm" className="ml-auto lg:hidden" onClick={palette.toggle} aria-label="Cari perintah">
+        <Button variant="ghost" size="icon-sm" className="ml-auto lg:hidden" onClick={palette.toggle} aria-label={t("Cari perintah")}>
           <CommandIcon />
         </Button>
         <ThemeToggle />
-        <Button variant="ghost" size="icon-sm" onClick={lock} aria-label="Kunci panel" title="Kunci panel">
+        <Button variant="ghost" size="icon-sm" onClick={lock} aria-label={t("Kunci panel")} title={t("Kunci panel")}>
           <LockIcon />
         </Button>
       </header>
@@ -249,14 +251,14 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
         <div style={{ width: left.size }} className={cn("shrink-0", !left.dragging && "transition-[width] duration-300 ease-out motion-reduce:transition-none")}>
           <LeftSidebar store={store} config={config} rail={leftRail} onToggle={() => left.toggle()} selected={selected} onSelect={selectAgent} onOpenDialog={openDialog} />
         </div>
-        <ResizeHandle panel={left} label="sidebar kiri" controls="left-sidebar" className="mx-0.5 before:bg-transparent" />
+        <ResizeHandle panel={left} label={t("sidebar kiri")} controls="left-sidebar" className="mx-0.5 before:bg-transparent" />
         <main className="relative min-w-0 flex-1 overflow-hidden rounded-[22px] bg-card shadow-panel ring-1 ring-border/60">
           <div className="size-full" hidden={current !== "office"}>
             <OfficeView store={store} selected={selected} onSelect={setSelected} />
           </div>
           {apps.map((a) => visited.has(a.id) && <AppFrame key={a.id} app={a} online={health[a.id] ?? null} active={current === a.id} onRetry={probe} />)}
         </main>
-        <ResizeHandle panel={right} label="sidebar kanan" controls="right-sidebar" className="mx-0.5 before:bg-transparent" />
+        <ResizeHandle panel={right} label={t("sidebar kanan")} controls="right-sidebar" className="mx-0.5 before:bg-transparent" />
         <div style={{ width: right.size }} className={cn("shrink-0", !right.dragging && "transition-[width] duration-300 ease-out motion-reduce:transition-none")}>
           <TitleCount store={store} />
           <RightSidebar store={store} rail={rightRail} onToggle={() => right.toggle()} onJump={(id) => selectAgent(id)} inputRef={chatInput} todoOpen={todoOpen} onTodoOpenChange={setTodoOpen} />

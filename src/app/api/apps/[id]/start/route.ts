@@ -26,7 +26,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const app = listApps().find((a) => a.id === id)
   if (!app) return fail(404, "Aplikasi tidak ditemukan")
   if (!app.start) return fail(400, "Aplikasi ini belum punya perintah start. Atur di Settings → Aplikasi.")
-  if (await up(app.url)) return fail(409, `${app.name} sudah berjalan`)
+  if (await up(app.url)) return fail(409, "{app} sudah berjalan", { app: app.name })
   const r = startApp(app.id, app.start, { dataDir: DATA_DIR, protect: [process.cwd(), DATA_DIR] })
   if (!r.ok) return fail(400, r.error)
   return NextResponse.json({ ok: true, pid: r.pid, log: r.log.replace(process.cwd() + "/", "") })

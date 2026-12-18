@@ -5,6 +5,7 @@ import { CheckIcon, LoaderCircleIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { startsOnInteractive, useDrag, useReducedMotion, useSpring } from "../motion-kit/hooks"
+import { tt } from "@/lib/client/i18n"
 
 /*
  * Toasts that stack, spread and can be thrown away.
@@ -314,7 +315,7 @@ function Toast({ item, index, edge, expanded, offset, frontHeight, paused, onHei
         )}
         <button
           type="button"
-          aria-label="Tutup"
+          aria-label={tt("Tutup")}
           tabIndex={behind ? -1 : undefined}
           onClick={close}
           className="grid size-8 shrink-0 place-content-center rounded-full opacity-70 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-current [&_svg]:size-4"

@@ -5,8 +5,8 @@ import { z } from "zod"
 import { PASSWORD_MIN, configSchema } from "@/lib/config"
 import { checkPassword, hasSession, readConfig, setPassword, writeConfig } from "@/lib/server/auth"
 import { fail, sameOrigin } from "@/lib/server/http"
-import { orchestrator, updateAgent } from "@/lib/server/store"
-import { pump, syncAwake } from "@/lib/server/runner"
+import { listAgents, orchestrator, setAgentSession, updateAgent } from "@/lib/server/store"
+import { isRunning, pump, syncAwake } from "@/lib/server/runner"
 
 export const dynamic = "force-dynamic"
 
@@ -29,7 +29,10 @@ export async function PUT(req: Request) {
     if (!checkPassword(parsed.data.password.current)) return fail(401, "Password lama salah")
     setPassword(parsed.data.password.next)
   }
+  const prevLang = readConfig().lang
   writeConfig(parsed.data.config)
+  // Sesi CLI yang dilanjutkan cenderung tetap memakai bahasa lama, jadi ganti bahasa = percakapan baru.
+  if (prevLang !== parsed.data.config.lang) for (const a of listAgents()) if (a.hasSession && !isRunning(a.id)) setAgentSession(a.id, null, null)
   syncAwake()
   const orch = orchestrator()
   if (orch && orch.name !== parsed.data.config.orch) updateAgent(orch.id, { name: parsed.data.config.orch })

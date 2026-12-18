@@ -62,6 +62,8 @@ export const configSchema = z
     keepAwake: z.boolean(),
     /** Tugas dari orchestrator dijawab ringkas gaya Caveman (hemat token); rangkuman untuk pengguna tetap biasa. */
     terseReports: z.boolean(),
+    /** Bahasa panel dan jawaban agent. */
+    lang: z.enum(["id", "en"]),
     tailnet: z.string().trim().max(120),
     role: z.enum(["primary", "standby"]),
   })
@@ -78,6 +80,7 @@ export const DEFAULT_CONFIG: HarnessConfig = {
   mode: "mac",
   keepAwake: true,
   terseReports: true,
+  lang: "id",
   tailnet: "",
   role: "primary",
 }

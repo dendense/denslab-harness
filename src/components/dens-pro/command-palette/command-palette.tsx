@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Kbd } from "@/components/ui/kbd"
 import { splitByRanges } from "../combobox/filter"
 import { ShortcutKeys, useHotkeys } from "../hotkeys/hotkeys"
-import { loadRecent, pushRecent, saveRecent, searchCommands, toCommandRows, type Command, type CommandRow } from "./palette"
+import { RECENT_GROUP, loadRecent, pushRecent, saveRecent, searchCommands, toCommandRows, type Command, type CommandRow } from "./palette"
+import { tt } from "@/lib/client/i18n"
 
 export * from "./palette"
 
@@ -45,7 +46,8 @@ interface Page {
 
 const rootPage = (commands: Command[]): Page => ({ command: null, commands, loading: false, error: null, query: "" })
 
-export function CommandPalette({ open, onOpenChange, commands, placeholder = "Cari perintah", recentKey = "dens-pro-command-recent", label = "Palet perintah", className }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, commands, placeholder, recentKey = "dens-pro-command-recent", label: labelProp, className }: CommandPaletteProps) {
+  const label = labelProp ?? tt("Palet perintah")
   const uid = React.useId()
   const listId = `${uid}-list`
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -102,7 +104,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
   React.useEffect(() => {
     if (!open || page.loading || page.error) return
     const n = options.length
-    const t = setTimeout(() => setAnnounce(query ? (n ? `${n} hasil` : "Tidak ada hasil") : ""), 250)
+    const t = setTimeout(() => setAnnounce(query ? (n ? tt("{n} hasil", { n }) : tt("Tidak ada hasil")) : ""), 250)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, open, page.loading, page.error])
@@ -131,7 +133,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
       },
       (err: unknown) => {
         if (ctrl.signal.aborted) return
-        const message = err instanceof Error ? err.message : "Daftar ini gagal dimuat."
+        const message = err instanceof Error ? err.message : tt("Daftar ini gagal dimuat.")
         setStack((s) => s.map((p) => (p.command === command ? { ...p, loading: false, error: message } : p)))
       }
     )
@@ -173,7 +175,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
     try {
       result = command.run()
     } catch (err) {
-      setFailure(err instanceof Error ? err.message : "Perintah gagal dijalankan.")
+      setFailure(err instanceof Error ? err.message : tt("Perintah gagal dijalankan."))
       return
     }
     if (result && typeof (result as Promise<unknown>).then === "function") {
@@ -251,7 +253,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
   }
 
   const crumbs = stack.slice(1).map((p) => p.command!.label)
-  const pagePlaceholder = page.command?.placeholder ?? (page.command ? `Search ${page.command.label.toLowerCase()}` : placeholder)
+  const pagePlaceholder = page.command?.placeholder ?? (page.command ? tt("Cari {what}", { what: page.command.label.toLowerCase() }) : (placeholder ?? tt("Cari perintah")))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -280,7 +282,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
               className="grid size-8 shrink-0 place-content-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
             >
               <ArrowLeftIcon aria-hidden />
-              <span className="sr-only">Kembali</span>
+              <span className="sr-only">{tt("Kembali")}</span>
             </button>
           ) : (
             <SearchIcon aria-hidden className="mx-2 size-4 shrink-0 text-muted-foreground" />
@@ -345,11 +347,11 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
                 onClick={() => page.command && loadPage(page.command)}
                 className="h-8 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset ring-border outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Try again
+                {tt("Coba lagi")}
               </button>
             </div>
           ) : (
-            <div ref={listRef} id={listId} role="listbox" aria-label={crumbs.at(-1) ?? "Commands"} className="p-2">
+            <div ref={listRef} id={listId} role="listbox" aria-label={crumbs.at(-1) ?? tt("Perintah")} className="p-2">
               {options.length === 0 && (
                 <p className="px-3 py-8 text-center text-sm text-muted-foreground">
                   {query ? (
@@ -357,7 +359,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
                       Nothing matches “<span className="font-medium text-foreground">{query}</span>”.
                     </>
                   ) : (
-                    "Belum ada apa-apa di sini."
+                    tt("Belum ada apa-apa di sini.")
                   )}
                 </p>
               )}
@@ -365,7 +367,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
                 if (row.kind === "group") {
                   return (
                     <div key={row.key} role="presentation" className="px-3 pb-1 pt-3 text-xs font-semibold text-muted-foreground first:pt-1">
-                      {row.label}
+                      {row.label === RECENT_GROUP ? tt(RECENT_GROUP) : row.label}
                     </div>
                   )
                 }
@@ -436,7 +438,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
               <CornerDownLeftIcon className="size-3" aria-hidden />
               <span className="sr-only">Enter</span>
             </Kbd>
-            {current?.match.command.children ? "to open" : "to run"}
+            {current?.match.command.children ? tt("untuk membuka") : tt("untuk menjalankan")}
           </span>
           {stack.length > 1 && (
             <span className="flex items-center gap-1.5">
@@ -457,7 +459,7 @@ export function CommandPalette({ open, onOpenChange, commands, placeholder = "Ca
  * Default: Ctrl+K, or ⌘K on Apple devices.
  */
 export function useCommandPaletteShortcut(onToggle: () => void, keys = "mod+k") {
-  useHotkeys([{ keys, description: "Buka palet perintah", group: "Umum", handler: onToggle, allowInInputs: true, scope: "global" }])
+  useHotkeys([{ keys, description: tt("Buka palet perintah"), group: tt("Umum"), handler: onToggle, allowInInputs: true, scope: "global" }])
 }
 
 /** Palette state plus the shortcut, for the common case. */

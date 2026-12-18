@@ -5,6 +5,7 @@ import { CheckIcon, Loader2Icon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { tt } from "@/lib/client/i18n"
 
 /*
  * Multi-step form. Each step can check itself before the next one opens (sync or async); a
@@ -132,16 +133,16 @@ export function Stepper({ steps, index: controlled, onIndexChange, defaultIndex 
 }
 
 /** The row of steps (wide screens) or "Step 2 of 4" with a bar (phones). */
-export function StepperNav({ className, label = "Langkah" }: { className?: string; label?: string }) {
+export function StepperNav({ className, label }: { className?: string; label?: string }) {
   const { steps, index, done, linear, goTo } = useStepper()
   const reachable = (i: number) => i <= index || !linear || done.has(i - 1)
   return (
-    <nav aria-label={label} className={className}>
+    <nav aria-label={label ?? tt("Langkah")} className={className}>
       <div className="sm:hidden">
         {/* The panel's heading already names this step, so say what comes next. */}
         <p className="flex items-baseline justify-between gap-3 text-xs font-medium text-muted-foreground">
           <span>
-            Langkah {index + 1} dari {steps.length}
+            {tt("Langkah {i} dari {n}", { i: index + 1, n: steps.length })}
           </span>
           {index < steps.length - 1 && <span className="truncate">Berikutnya: {steps[index + 1].title}</span>}
         </p>
@@ -175,7 +176,7 @@ export function StepperNav({ className, label = "Langkah" }: { className?: strin
                     )}
                   >
                     {state === "done" ? <CheckIcon className="size-4 animate-[dens-pop_200ms_cubic-bezier(0.16,1,0.3,1)]" strokeWidth={3} /> : i + 1}
-                    <span className="sr-only">{state === "done" ? ", selesai" : state === "current" ? ", sekarang" : ""}</span>
+                    <span className="sr-only">{state === "done" ? `, ${tt("selesai")}` : state === "current" ? `, ${tt("sekarang")}` : ""}</span>
                   </span>
                 </button>
                 {!last && (
@@ -233,7 +234,7 @@ export function StepperFooter({ finishLabel = "Selesai", className, children }: 
       <div className="ml-auto flex gap-2">
         {index > 0 && (
           <Button variant="ghost" onClick={back} disabled={checking}>
-            Kembali
+            {tt("Kembali")}
           </Button>
         )}
         <Button onClick={() => void next()} disabled={checking}>

@@ -6,9 +6,11 @@ import { drawFrame, drawPortrait, type NightMode } from "@/lib/office/draw"
 import { H, W } from "@/lib/office/map"
 import type { Agent, OfficeWorld } from "@/lib/office/world"
 import type { AgentDTO } from "@/lib/types"
+import { tt } from "@/lib/client/i18n"
+import { k } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
-const STATUS: Record<Agent["state"], string> = { idle: "santai", walking: "berjalan", working: "bekerja", waiting: "menunggu kamu", done: "selesai", error: "gagal", offline: "dijeda" }
+const STATUS: Record<Agent["state"], string> = { idle: k("santai"), walking: k("berjalan"), working: k("bekerja"), waiting: k("menunggu kamu"), done: k("selesai"), error: k("gagal"), offline: k("dijeda") }
 
 function esc(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
@@ -97,7 +99,7 @@ export function OfficeCanvas({
           }
           onMouseLeave={() => (hovered.current = null)}
           onClick={onSelect ? (e) => onSelect(pickAgent(e)) : undefined}
-          aria-label="Kantor agent: tampilan pixel agent yang sedang bekerja"
+          aria-label={tt("Kantor agent: tampilan pixel agent yang sedang bekerja")}
           role="img"
         />
         {labels && <div ref={labelBox} className="pointer-events-none absolute inset-0" aria-hidden />}
@@ -119,7 +121,7 @@ function renderLabels(box: HTMLDivElement, sim: OfficeWorld, scale: number, sele
     el.style.top = (a.py - 21) * scale + "px"
     const focus = a === selected || a === hovered
     let html = ""
-    if (focus) html += `<div class="bub">${esc(a.task ? a.task.activity || a.task.title : a.note || STATUS[a.state])}</div>`
+    if (focus) html += `<div class="bub">${esc(a.task ? a.task.activity || a.task.title : a.note || tt(STATUS[a.state]))}</div>`
     if (a.state === "waiting") html += `<div class="warn">!</div>`
     const st =
       a.state === "offline"

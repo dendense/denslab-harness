@@ -25,10 +25,10 @@ export async function POST(req: Request) {
   let prompt = text
   if (m) {
     const found = listAgents().find((a) => a.name.toLowerCase() === m[1].toLowerCase())
-    if (!found) return fail(400, `Tidak ada agent bernama @${m[1]}`)
+    if (!found) return fail(400, "Tidak ada agent bernama @{name}", { name: m[1] })
     agent = found
     prompt = text.slice(m[0].length).trim()
-    if (!prompt) return fail(400, `Tulis perintah untuk @${found.name}`)
+    if (!prompt) return fail(400, "Tulis perintah untuk @{name}", { name: found.name })
   }
   if (!agent) return fail(409, "Orchestrator belum ada. Selesaikan instalasi dulu.")
   addMessage({ role: "user", text, agentId: agent.id })

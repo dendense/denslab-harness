@@ -7,6 +7,7 @@ import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { startsOnInteractive, useDrag, useSpring } from "../motion-kit/hooks"
 import { SPRINGS, clamp, nearestIndex, project, rubberband } from "../motion-kit/spring"
+import { tt } from "@/lib/client/i18n"
 
 /*
  * Sheet: a dialog that slides in from an edge, and that the hand can move.
@@ -188,7 +189,7 @@ function SheetContent({
         {showClose && (
           <SheetPrimitive.Close
             className="absolute right-3 top-3 grid size-9 place-content-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
-            aria-label="Tutup"
+            aria-label={tt("Tutup")}
           >
             <XIcon />
           </SheetPrimitive.Close>

@@ -104,10 +104,19 @@ export function shownPct(w: LimitWindow, now = Date.now()): number | null {
   return w.usedPct
 }
 
-/** "3j 25m", "2h 4j", "12m". */
-export function untilText(ms: number, now = Date.now()): string {
+/** "3j 25m", "2h 4j", "12m" (en: "3h 25m", "2d 4h"). */
+export function untilText(ms: number, now = Date.now(), lang: "id" | "en" = "id"): string {
   const m = Math.max(0, Math.round((ms - now) / 60000))
-  if (m >= 1440) return `${Math.floor(m / 1440)}h ${Math.floor((m % 1440) / 60)}j`
-  if (m >= 60) return `${Math.floor(m / 60)}j ${m % 60}m`
+  const [d, h] = lang === "en" ? ["d", "h"] : ["h", "j"]
+  if (m >= 1440) return `${Math.floor(m / 1440)}${d} ${Math.floor((m % 1440) / 60)}${h}`
+  if (m >= 60) return `${Math.floor(m / 60)}${h} ${m % 60}m`
   return `${m}m`
+}
+
+const LABEL_EN: Record<string, string> = { "5 jam": "5-hour", Mingguan: "Weekly", "Mingguan Opus": "Weekly Opus", "Mingguan Sonnet": "Weekly Sonnet" }
+
+/** Label jendela limit (tersimpan dalam bahasa Indonesia) untuk ditampilkan. */
+export function limitLabel(label: string, lang: "id" | "en"): string {
+  if (lang === "id") return label
+  return LABEL_EN[label] ?? label.replace(/^(\d+) hari$/, "$1 days").replace(/^(\d+) jam$/, "$1 h").replace(/^(\d+) menit$/, "$1 min")
 }

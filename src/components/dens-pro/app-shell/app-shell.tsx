@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useHotkeys } from "../hotkeys/hotkeys"
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "../sheet/sheet"
 import { dragPanel, keyPanel, loadPanel, savePanel, shownSize, type PanelLimits, type PanelState } from "./panels"
+import { tt } from "@/lib/client/i18n"
 
 export * from "./panels"
 
@@ -130,13 +131,13 @@ export function ResizeHandle({ panel, label, controls, className, ...rest }: Res
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Ubah lebar ${label}`}
+      aria-label={tt("Ubah lebar {label}", { label })}
       aria-controls={controls}
       aria-valuemin={panel.limits.collapsible ? (panel.limits.collapsedSize ?? 0) : panel.limits.min}
       aria-valuemax={panel.limits.max}
       aria-valuenow={Math.round(panel.size)}
       tabIndex={0}
-      title="Seret untuk mengubah lebar. Klik dua kali untuk reset."
+      title={tt("Seret untuk mengubah lebar. Klik dua kali untuk reset.")}
       data-dragging={panel.dragging || undefined}
       {...panel.handleProps}
       {...rest}
@@ -307,7 +308,7 @@ export function AppShell({
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const rail = panel.state.collapsed
 
-  useHotkeys(toggleKeys ? [{ keys: toggleKeys, description: "Lipat atau buka sidebar", group: "Tata letak", handler: () => panel.toggle(), allowInInputs: true }] : [])
+  useHotkeys(toggleKeys ? [{ keys: toggleKeys, description: tt("Lipat atau buka sidebar"), group: tt("Tata letak"), handler: () => panel.toggle(), allowInInputs: true }] : [])
 
   // A sheet left open when the window grows past the phone layout would cover the page.
   React.useEffect(() => {
@@ -323,7 +324,7 @@ export function AppShell({
       onClick={panel.toggle}
       aria-expanded={!rail}
       aria-controls={`${id}-sidebar`}
-      title={rail ? "Buka sidebar" : "Lipat sidebar"}
+      title={rail ? tt("Buka sidebar") : tt("Lipat sidebar")}
       className="hidden size-8 shrink-0 place-content-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:grid [&_svg]:size-[18px]"
     >
       {rail ? <PanelLeftOpenIcon aria-hidden /> : <PanelLeftCloseIcon aria-hidden />}
@@ -408,7 +409,7 @@ export function SplitView({
   detail,
   detailOpen,
   onBack,
-  backLabel = "Kembali",
+  backLabel,
   placeholder,
   storageKey,
   defaultListSize = 360,
@@ -437,7 +438,7 @@ export function SplitView({
               onClick={onBack}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-4"
             >
-              <ArrowLeftIcon aria-hidden /> {backLabel}
+              <ArrowLeftIcon aria-hidden /> {backLabel ?? tt("Kembali")}
             </button>
           </div>
         )}

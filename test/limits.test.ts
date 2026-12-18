@@ -5,7 +5,7 @@ import path from "node:path"
 import { test } from "node:test"
 
 import { codexSessionFile } from "../src/lib/server/codex-session.ts"
-import { blockedUntil, codexLimitsFromSession, parseClaudeLimits, parseCodexLimits, shownPct, untilText } from "../src/lib/limits.ts"
+import { blockedUntil, codexLimitsFromSession, parseClaudeLimits, parseCodexLimits, limitLabel, shownPct, untilText } from "../src/lib/limits.ts"
 
 // Bentuk asli dari Claude Code 2.1.332 (stream-json), 2026-12-18.
 const CLAUDE = {
@@ -93,4 +93,12 @@ test("codexSessionFile mencari file sesi berdasarkan thread id", () => {
   assert.equal(codexSessionFile("../etc", home), null, "id aneh ditolak")
   assert.equal(codexSessionFile(id, path.join(home, "kosong")), null)
   fs.rmSync(home, { recursive: true, force: true })
+})
+
+test("untilText dan limitLabel dalam bahasa Inggris", () => {
+  assert.equal(untilText(205 * 60000, 0, "en"), "3h 25m")
+  assert.equal(untilText((2 * 1440 + 4 * 60) * 60000, 0, "en"), "2d 4h")
+  assert.equal(limitLabel("Mingguan", "en"), "Weekly")
+  assert.equal(limitLabel("30 hari", "en"), "30 days")
+  assert.equal(limitLabel("30 hari", "id"), "30 hari")
 })

@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useStore, type HarnessStore } from "@/lib/client/harness-store"
+import { useT } from "@/lib/client/i18n"
 import { stripDelegation } from "@/lib/delegation"
+import { k } from "@/lib/i18n"
 import type { MessageDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -80,14 +82,15 @@ function InlineText({ text }: { text: string }) {
 }
 
 const STATUS_BADGE: Record<TaskDTO["status"], { label: string; variant: "soft" | "highlight" | "secondary" | "success" | "destructive" }> = {
-  queued: { label: "antre", variant: "secondary" },
-  running: { label: "jalan", variant: "soft" },
-  needs_confirm: { label: "konfirmasi", variant: "highlight" },
-  done: { label: "selesai", variant: "success" },
-  failed: { label: "gagal", variant: "destructive" },
+  queued: { label: k("antre"), variant: "secondary" },
+  running: { label: k("jalan"), variant: "soft" },
+  needs_confirm: { label: k("konfirmasi"), variant: "highlight" },
+  done: { label: k("selesai"), variant: "success" },
+  failed: { label: k("gagal"), variant: "destructive" },
 }
 
 function TodoItem({ t, store, onJump }: { t: TaskDTO; store: HarnessStore; onJump: (agentId: string) => void }) {
+  const tr = useT()
   const a = store.agent(t.agentId)
   const s = STATUS_BADGE[t.status]
   const done = t.status === "done" || t.status === "failed"
@@ -98,13 +101,13 @@ function TodoItem({ t, store, onJump }: { t: TaskDTO; store: HarnessStore; onJum
         <span className="flex items-start gap-2">
           <span className={cn("min-w-0 flex-1 text-[13.5px] leading-snug font-semibold", done && "text-muted-foreground")}>{t.title}</span>
           <Badge variant={s.variant} className="shrink-0">
-            {s.label}
+            {tr(s.label)}
           </Badge>
         </span>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           {a && <Portrait agent={a} className="size-4 rounded-[5px]" />}
-          {a?.name ?? "agent dihapus"}
-          {t.kind === "delegated" && <span className="shrink-0">· dari {store.orchestrator()?.name ?? "orchestrator"}</span>}
+          {a?.name ?? tr("agent dihapus")}
+          {t.kind === "delegated" && <span className="shrink-0">· {tr("dari {name}", { name: store.orchestrator()?.name ?? "orchestrator" })}</span>}
           {t.status === "running" && (
             <>
               <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
@@ -113,7 +116,7 @@ function TodoItem({ t, store, onJump }: { t: TaskDTO; store: HarnessStore; onJum
               <span className="font-mono">{Math.floor(t.progress)}%</span>
             </>
           )}
-          {t.status === "failed" && t.error && <span className="truncate text-destructive">{t.error}</span>}
+          {t.status === "failed" && t.error && <span className="truncate text-destructive">{tr(t.error)}</span>}
           {t.status === "done" && <span className="ml-auto font-mono">{((t.tokensIn + t.tokensOut) / 1000).toFixed(1)}k token</span>}
         </span>
         {t.status === "running" && store.activity.get(t.id) && <span className="truncate text-xs text-primary">{store.activity.get(t.id)}</span>}
@@ -124,8 +127,8 @@ function TodoItem({ t, store, onJump }: { t: TaskDTO; store: HarnessStore; onJum
           size="icon-sm"
           onClick={() => store.stop(t.id)}
           className="absolute right-2 bottom-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-          aria-label={`Hentikan: ${t.title}`}
-          title={t.status === "queued" ? "Batalkan" : "Hentikan"}
+          aria-label={`${tr("Hentikan")}: ${t.title}`}
+          title={t.status === "queued" ? tr("Batalkan") : tr("Hentikan")}
         >
           <SquareIcon className="size-3.5" />
         </Button>
@@ -136,13 +139,14 @@ function TodoItem({ t, store, onJump }: { t: TaskDTO; store: HarnessStore; onJum
 
 /** Daftar todo di popup; dibuka dari tombol di kepala chat. */
 function TodoPopover({ store, onJump, open, onOpenChange }: { store: HarnessStore; onJump: (agentId: string) => void; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const tr = useT()
   const [filter, setFilter] = React.useState<Filter>("active")
   const active = store.tasks.filter((t) => t.status === "running" || t.status === "queued" || t.status === "needs_confirm")
   const shown = (filter === "all" ? store.tasks : filter === "active" ? active : store.tasks.filter((t) => t.status === "done" || t.status === "failed")).slice().reverse()
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant={active.length ? "soft" : "ghost"} size="sm" className="gap-1.5 rounded-full" aria-label={`Todo, ${active.length} aktif`} title="Todo (T)">
+        <Button variant={active.length ? "soft" : "ghost"} size="sm" className="gap-1.5 rounded-full" aria-label={tr("Todo, {n} aktif", { n: active.length })} title="Todo (T)">
           <ListTodoIcon />
           Todo
           {active.length > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 font-mono text-[11px] text-primary-foreground">{active.length}</span>}
@@ -155,13 +159,13 @@ function TodoPopover({ store, onJump, open, onOpenChange }: { store: HarnessStor
           <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)} className="ml-auto">
             <TabsList className="h-8">
               <TabsTrigger value="active" className="h-6 px-2.5 text-xs">
-                Aktif
+                {tr("Aktif")}
               </TabsTrigger>
               <TabsTrigger value="done" className="h-6 px-2.5 text-xs">
-                Selesai
+                {tr("Selesai")}
               </TabsTrigger>
               <TabsTrigger value="all" className="h-6 px-2.5 text-xs">
-                Semua
+                {tr("Semua")}
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -180,7 +184,7 @@ function TodoPopover({ store, onJump, open, onOpenChange }: { store: HarnessStor
               />
             ))
           ) : (
-            <li className="p-6 text-center text-sm text-muted-foreground">{filter === "active" ? "Tidak ada tugas berjalan. Tulis perintah di chat." : "Belum ada tugas di sini."}</li>
+            <li className="p-6 text-center text-sm text-muted-foreground">{filter === "active" ? tr("Tidak ada tugas berjalan. Tulis perintah di chat.") : tr("Belum ada tugas di sini.")}</li>
           )}
         </ul>
       </PopoverContent>
@@ -189,6 +193,7 @@ function TodoPopover({ store, onJump, open, onOpenChange }: { store: HarnessStor
 }
 
 function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
+  const t = useT()
   if (m.role === "sys")
     return (
       <li className="text-center font-mono text-[11px] text-muted-foreground">
@@ -214,10 +219,10 @@ function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
       <div className="min-w-0 flex-1">
         <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
           <b className="text-foreground">{a?.name ?? "Agent"}</b>
-          {task?.kind === "delegated" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">tugas dari {store.orchestrator()?.name ?? "orchestrator"}</span>}
-          {task?.kind === "summary" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">rangkuman tim</span>}
-          {cur?.status === "running" && <span className="truncate">{activity ?? "sedang bekerja…"}</span>}
-          {cur?.status === "queued" && <span>antre</span>}
+          {task?.kind === "delegated" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">{t("tugas dari {name}", { name: store.orchestrator()?.name ?? "orchestrator" })}</span>}
+          {task?.kind === "summary" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">{t("rangkuman tim")}</span>}
+          {cur?.status === "running" && <span className="truncate">{activity ?? t("sedang bekerja…")}</span>}
+          {cur?.status === "queued" && <span>{t("antre")}</span>}
           {cur && cur.status === "done" && cur.tools.length > 0 && <span className="truncate">· {[...new Set(cur.tools)].join(", ")}</span>}
         </div>
         <div className={cn("w-fit max-w-full rounded-[18px] rounded-tl-md bg-surface px-3.5 py-2 text-[13.5px] leading-relaxed [overflow-wrap:anywhere] ring-1 ring-border/70", m.status === "error" && "ring-destructive/40")}>
@@ -235,7 +240,7 @@ function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
           <details className="mt-1 text-xs text-muted-foreground">
             <summary className="w-fit cursor-pointer rounded-full px-2 py-0.5 hover:bg-accent hover:text-foreground">
               <FileDiffIcon className="mr-1 inline size-3.5 align-[-3px]" />
-              {cur.status === "running" ? "Sedang mengubah" : "Mengubah"} {cur.files.length} file
+              {cur.status === "running" ? t("Sedang mengubah {n} file", { n: cur.files.length }) : t("Mengubah {n} file", { n: cur.files.length })}
             </summary>
             <ul className="mt-1 ml-2 grid gap-0.5 font-mono text-[11.5px]">
               {cur.files.map((f) => (
@@ -249,7 +254,7 @@ function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
         {cur?.status === "running" && (
           <Button variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs text-muted-foreground" onClick={() => store.stop(cur.id)}>
             <SquareIcon className="size-3" />
-            Hentikan
+            {t("Hentikan")}
           </Button>
         )}
       </div>
@@ -275,6 +280,7 @@ export function RightSidebar({
   onTodoOpenChange: (o: boolean) => void
 }) {
   useStore(store)
+  const t = useT()
   const [text, setText] = React.useState("")
   const [sending, setSending] = React.useState(false)
   const list = React.useRef<HTMLUListElement>(null)
@@ -303,8 +309,8 @@ export function RightSidebar({
 
   if (rail)
     return (
-      <aside id="right-sidebar" aria-label="Chat agent" className="flex h-full flex-col items-center gap-2 overflow-hidden rounded-[22px] bg-card py-3 shadow-panel ring-1 ring-border/60">
-        <Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label="Buka sidebar kanan" title="Buka sidebar kanan (⌘J)" aria-controls="right-sidebar">
+      <aside id="right-sidebar" aria-label={t("Chat agent")} className="flex h-full flex-col items-center gap-2 overflow-hidden rounded-[22px] bg-card py-3 shadow-panel ring-1 ring-border/60">
+        <Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label={t("Buka sidebar kanan")} title={t("Buka sidebar kanan (⌘J)")} aria-controls="right-sidebar">
           <PanelRightOpenIcon />
         </Button>
         <span className="mt-2 grid size-9 place-items-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary" title={`${active} tugas aktif`}>
@@ -314,20 +320,20 @@ export function RightSidebar({
     )
 
   return (
-    <aside id="right-sidebar" aria-label="Chat agent" className="flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] bg-card shadow-panel ring-1 ring-border/60">
+    <aside id="right-sidebar" aria-label={t("Chat agent")} className="flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] bg-card shadow-panel ring-1 ring-border/60">
       <div className="flex items-center gap-2 border-b border-border/70 px-3 py-2.5">
-        <Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label="Lipat sidebar kanan" title="Lipat sidebar kanan (⌘J)" aria-controls="right-sidebar">
+        <Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label={t("Lipat sidebar kanan")} title={t("Lipat sidebar kanan (⌘J)")} aria-controls="right-sidebar">
           <PanelRightCloseIcon />
         </Button>
         <div className="min-w-0">
           <h2 className="text-[15px] leading-tight font-bold">Chat</h2>
           <p className="truncate text-[11.5px] text-muted-foreground">
-            {store.conn === "offline" ? <span className="text-destructive">terputus, menyambung ulang…</span> : <>ke {orch?.name ?? "orchestrator"} · @nama untuk agent lain</>}
+            {store.conn === "offline" ? <span className="text-destructive">{t("terputus, menyambung ulang…")}</span> : <>{t("ke {name} · @nama untuk agent lain", { name: orch?.name ?? "orchestrator" })}</>}
           </p>
         </div>
         <div className="ml-auto flex items-center gap-1">
           {target && target.hasSession && (
-            <Button variant="ghost" size="icon-sm" onClick={() => store.resetSession(target.id)} aria-label={`Percakapan baru dengan ${target.name}`} title={`Percakapan baru dengan ${target.name}`}>
+            <Button variant="ghost" size="icon-sm" onClick={() => store.resetSession(target.id)} aria-label={t("Percakapan baru dengan {name}", { name: target.name })} title={t("Percakapan baru dengan {name}", { name: target.name })}>
               <MessageSquarePlusIcon />
             </Button>
           )}
@@ -342,13 +348,13 @@ export function RightSidebar({
         }}
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
         aria-live="polite"
-        aria-label="Percakapan"
+        aria-label={t("Percakapan")}
       >
         {!store.ready ? (
           <li className="m-auto text-sm text-muted-foreground">Menyambung…</li>
         ) : store.messages.length === 0 ? (
           <li className="m-auto max-w-[260px] text-center text-sm text-muted-foreground">
-            Tulis perintah untuk <b className="text-foreground">{orch?.name}</b>. Jawaban datang langsung dari {orch ? "akun AI kamu" : "agent"}, lewat CLI di komputer ini.
+            {t("Tulis perintah untuk")} <b className="text-foreground">{orch?.name}</b>. {t("Jawaban datang langsung dari akun AI kamu, lewat CLI di komputer ini.")}
           </li>
         ) : (
           store.messages.map((m) => <Message key={m.id} m={m} store={store} />)
@@ -362,7 +368,7 @@ export function RightSidebar({
         }}
       >
         <label htmlFor="cmd" className="sr-only">
-          Perintah untuk agent
+          {t("Perintah untuk agent")}
         </label>
         <textarea
           id="cmd"
@@ -376,7 +382,7 @@ export function RightSidebar({
               void send()
             }
           }}
-          placeholder={`Perintah untuk ${orch?.name ?? "orchestrator"}… (Shift+Enter baris baru)`}
+          placeholder={t("Perintah untuk {name}… (Shift+Enter baris baru)", { name: orch?.name ?? "orchestrator" })}
           className="block max-h-48 w-full resize-none bg-transparent px-2 py-1 text-[13.5px] leading-snug outline-none [field-sizing:content] placeholder:text-muted-foreground"
         />
         <div className="flex items-center gap-1.5 px-1">
@@ -396,7 +402,7 @@ export function RightSidebar({
                 @{a.name.toLowerCase()}
               </button>
             ))}
-          <Button type="submit" size="icon-sm" className="ml-auto rounded-full" disabled={!text.trim() || sending} aria-label={`Kirim ke ${target?.name ?? "agent"}`}>
+          <Button type="submit" size="icon-sm" className="ml-auto rounded-full" disabled={!text.trim() || sending} aria-label={t("Kirim ke {name}", { name: target?.name ?? "agent" })}>
             <ArrowUpIcon />
           </Button>
         </div>
