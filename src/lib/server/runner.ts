@@ -12,11 +12,12 @@ import path from "node:path"
 import { PROVIDERS, agentModel, type ProviderId } from "@/lib/config"
 import { blockedUntil, codexLimitsFromSession, parseClaudeLimits } from "@/lib/limits"
 import type { HarnessApp } from "@/lib/config"
-import type { AgentDTO, SkillDTO, TaskDTO, TaskKind } from "@/lib/types"
+import type { AgentDTO, ApprovalDTO, SkillDTO, TaskDTO, TaskKind } from "@/lib/types"
 
 import { k, translate, type Vars } from "@/lib/i18n"
 
 import { readConfig } from "./auth"
+import { SOCKET, WAIT_MS, endRun, onApprovalChange, pendingApprovals, registerRun, startApprovalServer } from "./approvals"
 import { MCP_SERVER, SECRET_GLOBS, claudeArgs, codexAllowedItems, codexArgs, type CliMcp } from "./cli-args"
 import { DATA_DIR } from "./db"
 import { pickMemories, saveMemoryItems } from "./memory"
@@ -81,6 +82,12 @@ export function resolveWorkdir(agent: AgentDTO): { ok: true; path: string; proje
 }
 
 const GUARD_SCRIPT = path.join(process.cwd(), "scripts", "mcp-guard.mjs")
+const CONFIRM_SCRIPT = path.join(process.cwd(), "scripts", "confirm-mcp.mjs")
+
+/** Kendali run yang sedang menunggu izin pengguna (docs/KONFIRMASI.md). Di globalThis: route lain di dev
+ * memuat salinan modul sendiri, sedangkan listener approval dipasang sekali. */
+type Waiting = { pause: () => void; resume: () => void; note: (title: string, text: string) => void }
+const waiting: Map<number, Waiting> = ((globalThis as unknown as { __harnessWaiting?: Map<number, Waiting> }).__harnessWaiting ??= new Map())
 
 /** Tool aplikasi untuk agent: server MCP aplikasi dibungkus proxy penjaga, hanya tool yang dicentang. */
 export function appMcp(agent: AgentDTO, apps: HarnessApp[] = listApps()): { app: HarnessApp; mcp: CliMcp } | null {
@@ -107,7 +114,7 @@ function cavemanText(): string | null {
 /** Batas total isi skill di system prompt satu agent. */
 export const SKILLS_PROMPT_MAX = 80_000
 
-export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[]; terse?: string | null; lang?: "id" | "en"; memory?: MemoryRow[] | null }): string {
+export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: ProviderId; kind: TaskKind; project: boolean; app?: HarnessApp | null; skills?: SkillDTO[]; terse?: string | null; lang?: "id" | "en"; memory?: MemoryRow[] | null; confirm?: boolean }): string {
   const orch = agent.kind === "orchestrator"
   const lines = [
     `Kamu adalah ${agent.name}, ${agent.role} dalam tim agent AI pribadi milik pengguna di Denslab Harness.`,
@@ -129,6 +136,10 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
     )
     lines.push("- Pencarian web dan membaca halaman web.")
     lines.push("- File di luar folder itu dan file rahasia (.env, kunci, cookies, kredensial) selalu ditolak. Jangan mencari jalan lain untuk membukanya.")
+    if (agent.access === "write" && o.confirm)
+      lines.push("- Setiap perubahan file meminta izin pengguna dulu. Bila ditolak, jangan mencoba lagi atau mencari jalan lain; tuliskan perubahan yang kamu sarankan.")
+    if (o.confirm && agent.access !== "write")
+      lines.push("- Konfirmasi tulis aktif untukmu, jadi kamu tidak mengubah file sendiri: tuliskan perubahan lengkap yang kamu sarankan (path + isi) agar pengguna bisa menerapkannya.")
     if (agent.access === "write")
       lines.push("- Ubah seperlunya saja dan ikuti gaya kode yang ada. Jangan menghapus atau memindahkan file kecuali diminta. Di akhir jawaban sebutkan file yang kamu ubah.")
   }
@@ -234,15 +245,21 @@ function runTask(task: TaskDTO) {
     return
   }
   const cwd = wd.path
-  const access = agent.access
+  // Konfirmasi tulis: Claude bertanya lewat confirm-mcp. Codex tidak punya jalur yang gagal-tertutup
+  // (hasil spike), jadi agent Codex dengan konfirmasi aktif turun ke akses Baca dan menuliskan usulan.
+  const asks = agent.access === "write" && agent.confirm
+  const access: AgentDTO["access"] = asks && provider === "codex" ? "read" : agent.access
+  const confirmToken = asks && provider === "claude" ? registerRun(task.id, agent.id) : null
+  const confirm = confirmToken ? { command: process.execPath, args: [CONFIRM_SCRIPT], env: { HARNESS_CONFIRM_SOCKET: SOCKET(), HARNESS_CONFIRM_TOKEN: confirmToken, HARNESS_CWD: cwd } } : null
+  const view = access === agent.access ? agent : { ...agent, access }
 
   const tools = appMcp(agent)
   const skills = listSkills().filter((sk) => agent.skillIds.includes(sk.id))
   const terse = task.kind === "delegated" && cfg.terseReports ? cavemanText() : undefined
   const prompt = getTaskPrompt(task.id)
   const memory = cfg.memory ? pickMemories(agent.id, prompt) : null
-  const sys = systemPrompt(agent, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills, terse, lang: cfg.lang, memory })
-  const run = { prompt, model, sys, sessionId, access, cwd, mcp: tools?.mcp ?? null }
+  const sys = systemPrompt(view, listAgents(), { provider, kind: task.kind, project: wd.project, app: tools?.app, skills, terse, lang: cfg.lang, memory, confirm: asks })
+  const run = { confirm, prompt, model, sys, sessionId, access, cwd, mcp: tools?.mcp ?? null }
   const args = provider === "claude" ? claudeArgs(run) : codexArgs(run)
   const bin = PROVIDERS[provider].bin
   const codexAllowed = codexAllowedItems(access, !!tools)
@@ -258,6 +275,7 @@ function runTask(task: TaskDTO) {
     Laporan: terse !== undefined ? `ringkas (caveman${terse ? "" : ", teks cadangan"})` : null,
     Skill: skills.length ? skills.map((sk) => sk.name).join(", ") : null,
     Memory: memory ? `${memory.length} baris` : "mati",
+    Konfirmasi: asks ? (confirm ? "tanya sebelum menulis" : "aktif; Codex turun ke akses baca") : null,
     Aplikasi: tools ? `${tools.app.name}: ${tools.mcp.tools.join(", ")}` : null,
     Perintah: `${bin} ${maskArgs(args)}`,
     Mulai: new Date().toISOString(),
@@ -311,17 +329,36 @@ function runTask(task: TaskDTO) {
 
   let child: ChildProcess
   try {
-    child = spawn(bin, args, { cwd, env: childEnv(), stdio: ["ignore", "pipe", "pipe"] })
+    // MCP_TOOL_TIMEOUT di atas batas tunggu harness: penolakan otomatis harness selalu datang duluan.
+    child = spawn(bin, args, { cwd, env: confirm ? { ...childEnv(), MCP_TOOL_TIMEOUT: String(WAIT_MS + 60_000) } : childEnv(), stdio: ["ignore", "pipe", "pipe"] })
   } catch (e) {
     finish(null, (e as Error).message)
     return
   }
   procs.set(task.id, child)
   const kill = () => child.kill("SIGTERM")
-  const timer = setTimeout(() => {
+  // Batas waktu 15 menit dijeda selama menunggu izin pengguna.
+  const onTimeout = () => {
     st.error = L("Melewati batas waktu 15 menit")
     kill()
-  }, MAX_MS)
+  }
+  let left = MAX_MS
+  let since = Date.now()
+  let timer: ReturnType<typeof setTimeout> | null = setTimeout(onTimeout, left)
+  waiting.set(task.id, {
+    pause: () => {
+      if (!timer) return
+      clearTimeout(timer)
+      timer = null
+      left -= Date.now() - since
+    },
+    resume: () => {
+      if (timer) return
+      since = Date.now()
+      timer = setTimeout(onTimeout, Math.max(left, 60_000))
+    },
+    note: (title, text) => log.add(title, text),
+  })
 
   const toolNames = new Map<string, string>()
   const editTargets = new Map<string, string>()
@@ -454,7 +491,9 @@ function runTask(task: TaskDTO) {
     if (ended) return
     ended = true
     if (lg.__harnessDown) return // dimatikan karena server berhenti: biarkan recoverTasks yang mengulang
-    clearTimeout(timer)
+    if (timer) clearTimeout(timer)
+    waiting.delete(task.id)
+    if (confirmToken) endRun(confirmToken)
     if (flushTimer) {
       clearTimeout(flushTimer)
       flushTimer = null
@@ -598,8 +637,32 @@ const TICK_MS = 15_000
 const WAKE_GAP_MS = 60_000
 
 /** Dipanggil sekali saat server mulai (instrumentation): jalankan tugas antre/yang diulang, lalu pantau Mac tidur/bangun. */
+/** Permintaan izin dibuat/diputuskan: siarkan, jeda/lanjutkan batas waktu run, catat di log run. */
+function onApproval(a: ApprovalDTO) {
+  publish({ type: "approval", approval: a })
+  const w = waiting.get(a.taskId)
+  if (!w) return
+  if (a.status === "pending") {
+    w.pause()
+    w.note("izin diminta", `${a.tool} ${a.path ?? ""}\n${a.preview}`)
+    publish({ type: "activity", taskId: a.taskId, label: L("menunggu izinmu: {path}", { path: a.path ?? a.tool }) })
+    return
+  }
+  w.note(a.status === "allowed" ? "izin diberikan" : "izin ditolak", [a.path, a.note].filter(Boolean).join(" · "))
+  if (!pendingApprovals().some((x) => x.taskId === a.taskId)) w.resume()
+}
+
+// Dipasang setiap modul ini dimuat (bukan hanya di boot): salinan modul yang terakhir dimuat yang menang, dan
+// semua salinan berbagi state lewat globalThis.
+onApprovalChange(onApproval)
+
 export function boot() {
   if (lg.__harnessBoot) return
+  try {
+    startApprovalServer()
+  } catch {
+    // tanpa socket, confirm-mcp gagal-tertutup: perubahan file ditolak, bukan diloloskan
+  }
   pump()
   let last = Date.now()
   lg.__harnessBoot = setInterval(() => {

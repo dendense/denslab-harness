@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { CODEX_DISABLED_FEATURES, SECRET_GLOBS, claudeArgs, codexAllowedItems, codexArgs, type Access } from "../src/lib/server/cli-args.ts"
+import { CODEX_DISABLED_FEATURES, CONFIRM_SERVER, CONFIRM_TOOL, SECRET_GLOBS, claudeArgs, codexAllowedItems, codexArgs, type Access } from "../src/lib/server/cli-args.ts"
 
 const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1]
 const run = (access: Access, sessionId: string | null = null) => ({ prompt: "-rm -rf", model: "m", sys: "sys", sessionId, access, cwd: "/w" })
@@ -86,4 +86,30 @@ test("Tool aplikasi: hanya tool yang dicentang di-allow, server MCP lain tidak i
   assert.ok(c.includes('mcp_servers.app.enabled_tools=["draw","create_plan"]'))
   assert.ok(codexAllowedItems("read", true).has("mcp_tool_call"))
   assert.ok(!codexAllowedItems("read").has("mcp_tool_call"))
+})
+
+test("Claude: konfirmasi tulis memakai mode default + penanya izin harness", () => {
+  const confirm = { command: "/usr/bin/node", args: ["/h/scripts/confirm-mcp.mjs"], env: { HARNESS_CONFIRM_TOKEN: "t" } }
+  const ask = claudeArgs({ ...run("write"), confirm })
+  assert.equal(after(ask, "--permission-mode"), "default")
+  assert.equal(after(ask, "--permission-prompts"), "host")
+  assert.equal(after(ask, "--permission-prompt-tool"), CONFIRM_TOOL)
+  const cfg = JSON.parse(after(ask, "--mcp-config")) as { mcpServers: Record<string, { command: string; args: string[] }> }
+  assert.deepEqual(Object.keys(cfg.mcpServers), [CONFIRM_SERVER])
+  assert.deepEqual(cfg.mcpServers[CONFIRM_SERVER].args, confirm.args)
+  assert.ok(!after(ask, "--allowedTools").includes(CONFIRM_TOOL), "tool izin tidak disetujui untuk model")
+  assert.ok(ask.includes("--strict-mcp-config"))
+
+  // Bersama tool aplikasi: dua server.
+  const both = claudeArgs({ ...run("write"), confirm, mcp: { command: "node", args: ["g"], env: {}, tools: ["a"] } })
+  assert.deepEqual(Object.keys(JSON.parse(after(both, "--mcp-config")).mcpServers).sort(), [CONFIRM_SERVER, "app"].sort())
+
+  // Akses baca/web tidak pernah memakai penanya izin; tanpa konfirmasi tetap seperti dulu.
+  for (const a of ["web", "read"] as const) {
+    const args = claudeArgs({ ...run(a), confirm })
+    assert.equal(after(args, "--permission-prompts"), "none")
+    assert.ok(!args.includes("--permission-prompt-tool"))
+    assert.ok(!args.includes("--mcp-config"))
+  }
+  assert.equal(after(claudeArgs({ ...run("write"), confirm: null }), "--permission-mode"), "acceptEdits")
 })

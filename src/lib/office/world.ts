@@ -260,7 +260,7 @@ export class OfficeWorld {
       ["a4", "Data", "#3a2a20", "#0b3289", "ws4", "Rangkum laporan"],
     ]
     demo.forEach(([id, name, hair, shirt, desk, task], i) => {
-      const dto: AgentDTO = { id, name, role: "", kind: id === "orch" ? "orchestrator" : "worker", skills: [], model: null, sprite: { hair, shirt, skin: SK[i % 4], desk }, app: null, paused: false, access: "web", workdir: null, appTools: [], skillIds: [], hasSession: false }
+      const dto: AgentDTO = { id, name, role: "", kind: id === "orch" ? "orchestrator" : "worker", skills: [], model: null, sprite: { hair, shirt, skin: SK[i % 4], desk }, app: null, paused: false, access: "web", confirm: true, workdir: null, appTools: [], skillIds: [], hasSession: false }
       const a = this.spawn(dto, task || id === "orch" ? "desk" : IDLE_SPOTS[0])
       if (task) a.task = { id: -i, title: task, progress: rnd(10, 70), status: "running" }
       this.agents.push(a)

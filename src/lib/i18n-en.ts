@@ -529,4 +529,5 @@ export const EN: Record<string, string> = {
   "Simpan Obsidian": "Save Obsidian",
   "Permintaan izin tidak ada": "Permission request not found",
   "Permintaan izin sudah diputuskan": "Permission request was already decided",
+  "menunggu izinmu: {path}": "waiting for your permission: {path}",
 }

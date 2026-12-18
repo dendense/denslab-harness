@@ -24,12 +24,13 @@ export async function PATCH(req: Request, ctx: Ctx) {
       appTools: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).max(40).optional(),
       skillIds: z.array(z.string().regex(/^[a-z0-9-]{1,48}$/)).max(30).optional(),
       model: z.string().max(40).nullable().optional(),
+      confirm: z.boolean().optional(),
     })
     .safeParse(await req.json().catch(() => null))
   if (!parsed.success) return fail(400, "Data tidak valid")
   const d = parsed.data
   if (d.paused !== undefined && a.kind === "orchestrator") return fail(400, "Orchestrator tidak bisa dijeda")
-  if ((d.access !== undefined || d.workdir !== undefined || d.appTools !== undefined || d.app !== undefined) && isRunning(id)) return fail(409, "Tunggu tugasnya selesai dulu")
+  if ((d.confirm !== undefined || d.access !== undefined || d.workdir !== undefined || d.appTools !== undefined || d.app !== undefined) && isRunning(id)) return fail(409, "Tunggu tugasnya selesai dulu")
   if (d.app && !listApps().some((x) => x.id === d.app)) return fail(400, "Aplikasi tidak ada")
   const appAfter = d.app !== undefined ? d.app : a.app
   if (d.appTools?.length && !appAfter) return fail(400, "Agent ini tidak terhubung ke aplikasi")
@@ -42,7 +43,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   } else if (workdir === "") workdir = null
   if (d.model && !PROVIDERS[readConfig().provider].models.some((m) => m.id === d.model)) return fail(400, "Model tidak cocok dengan provider")
   if (d.skillIds?.some((sid) => !listSkills().some((sk) => sk.id === sid))) return fail(400, "Skill tidak ada di pustaka")
-  const agent = updateAgent(id, { model: d.model, skillIds: d.skillIds ? [...new Set(d.skillIds)] : undefined, paused: d.paused, access: d.access, workdir, app: d.app, appTools: d.appTools ? [...new Set(d.appTools)] : d.app !== undefined && d.app !== a.app ? [] : undefined })
+  const agent = updateAgent(id, { confirm: d.confirm, model: d.model, skillIds: d.skillIds ? [...new Set(d.skillIds)] : undefined, paused: d.paused, access: d.access, workdir, app: d.app, appTools: d.appTools ? [...new Set(d.appTools)] : d.app !== undefined && d.app !== a.app ? [] : undefined })
   pump()
   return NextResponse.json({ ok: true, agent })
 }

@@ -4,6 +4,7 @@ import { EventEmitter } from "node:events"
 import { appsSchema, type HarnessApp } from "@/lib/config"
 import type { AgentDTO, HarnessEvent, LimitsDTO, MessageDTO, SkillDTO, Snapshot, Sprite, TaskDTO, TaskKind, TaskStatus, UsageDTO } from "@/lib/types"
 
+import { pendingApprovals } from "./approvals"
 import { getDb, getSetting, setSetting } from "./db"
 
 /* ---------- bus ---------- */
@@ -47,6 +48,7 @@ function toAgent(r: Row): AgentDTO {
     app: (r.app as string) ?? null,
     paused: Boolean(r.paused),
     access: r.access === "read" || r.access === "write" ? r.access : "web",
+    confirm: r.confirm === undefined ? true : Boolean(r.confirm),
     workdir: (r.workdir as string) ?? null,
     appTools: json<string[]>(r.app_tools, []),
     skillIds: json<string[]>(r.skill_ids, []),
@@ -106,7 +108,8 @@ export function createAgent(a: NewAgent): AgentDTO {
   return out
 }
 
-export function updateAgent(id: string, patch: { name?: string; paused?: boolean; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[]; skillIds?: string[]; model?: string | null }) {
+export function updateAgent(id: string, patch: { name?: string; paused?: boolean; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[]; skillIds?: string[]; model?: string | null; confirm?: boolean }) {
+  if (patch.confirm !== undefined) getDb().prepare("UPDATE agents SET confirm = ? WHERE id = ?").run(patch.confirm ? 1 : 0, id)
   if (patch.model !== undefined) getDb().prepare("UPDATE agents SET model = ? WHERE id = ?").run(patch.model, id)
   if (patch.app !== undefined) getDb().prepare("UPDATE agents SET app = ? WHERE id = ?").run(patch.app, id)
   if (patch.appTools !== undefined) getDb().prepare("UPDATE agents SET app_tools = ? WHERE id = ?").run(JSON.stringify(patch.appTools), id)
@@ -290,7 +293,7 @@ export function saveLimits(l: LimitsDTO) {
 }
 
 export function snapshot(): Snapshot {
-  return { agents: listAgents(), tasks: listTasks(), messages: listMessages(), usage: usageToday() }
+  return { agents: listAgents(), tasks: listTasks(), messages: listMessages(), usage: usageToday(), approvals: pendingApprovals() }
 }
 
 /* ---------- pustaka skill ---------- */

@@ -33,6 +33,8 @@ export interface AgentDTO {
   paused: boolean
   /** web = hanya internet; read = + baca file folder kerja; write = + ubah file. */
   access: "web" | "read" | "write"
+  /** Konfirmasi sebelum menulis (docs/KONFIRMASI.md): true = setiap perubahan file ditanyakan dulu. */
+  confirm: boolean
   /** Folder proyek (path lengkap). null = folder kosong milik agent di data/workspace. */
   workdir: string | null
   /** Tool MCP aplikasi terhubung (agent.app) yang boleh dipakai. Kosong = tidak ada. */
@@ -115,6 +117,8 @@ export interface Snapshot {
   tasks: TaskDTO[]
   messages: MessageDTO[]
   usage: UsageDTO
+  /** Permintaan izin yang masih menunggu keputusan. */
+  approvals: ApprovalDTO[]
 }
 
 export type HarnessEvent =

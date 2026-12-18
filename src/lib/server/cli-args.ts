@@ -35,6 +35,9 @@ export interface CliMcp {
   tools: string[]
 }
 export const MCP_SERVER = "app"
+/** Server MCP konfirmasi tulis (scripts/confirm-mcp.mjs). Tool-nya dipanggil CLI, bukan model. */
+export const CONFIRM_SERVER = "harness"
+export const CONFIRM_TOOL = `mcp__${CONFIRM_SERVER}__approve`
 
 export interface CliRun {
   mcp?: CliMcp | null
@@ -44,6 +47,8 @@ export interface CliRun {
   sessionId: string | null
   access: Access
   cwd: string
+  /** Konfirmasi tulis (hanya Claude, hanya akses write): server MCP penanya izin. */
+  confirm?: Omit<CliMcp, "tools"> | null
 }
 
 const WEB_TOOLS = ["WebSearch", "WebFetch"]
@@ -53,20 +58,31 @@ const CLAUDE_TOOLS: Record<Access, string[]> = {
   write: ["Read", "Glob", "Grep", "Write", "Edit", ...WEB_TOOLS],
 }
 
+const asksToWrite = (r: CliRun) => r.access === "write" && !!r.confirm
+
+function mcpConfig(r: CliRun): string[] {
+  const servers: Record<string, unknown> = {}
+  if (r.mcp) servers[MCP_SERVER] = { type: "stdio", command: r.mcp.command, args: r.mcp.args, env: r.mcp.env }
+  if (asksToWrite(r)) servers[CONFIRM_SERVER] = { type: "stdio", command: r.confirm!.command, args: r.confirm!.args, env: r.confirm!.env }
+  return Object.keys(servers).length ? ["--mcp-config", JSON.stringify({ mcpServers: servers })] : []
+}
+
 export function claudeArgs(r: CliRun) {
   const args = [
     "-p", r.prompt,
     "--output-format", "stream-json", "--verbose", "--include-partial-messages",
     "--model", r.model,
-    ...(r.mcp ? ["--mcp-config", JSON.stringify({ mcpServers: { [MCP_SERVER]: { type: "stdio", command: r.mcp.command, args: r.mcp.args, env: r.mcp.env } } })] : []),
+    ...mcpConfig(r),
     "--strict-mcp-config",
     "--tools", CLAUDE_TOOLS[r.access].join(","),
     // Hanya tool web (dan tool aplikasi yang dicentang) yang disetujui tanpa syarat. Read/Edit TIDAK boleh
     // masuk sini: tanpa pola path, izin itu berlaku untuk seluruh disk.
     "--allowedTools", ...WEB_TOOLS, ...(r.mcp?.tools ?? []).map((t) => `mcp__${MCP_SERVER}__${t}`),
     "--disallowedTools", ...SECRET_GLOBS.flatMap((p) => [`Read(**/${p})`, `Edit(**/${p})`]),
-    "--permission-mode", r.access === "write" ? "acceptEdits" : "default",
-    "--permission-prompts", "none",
+    // Konfirmasi tulis: mode default + penanya izin harness. Semua yang perlu izin dikirim ke CONFIRM_TOOL;
+    // scripts/confirm-core.mjs hanya meneruskan Write/Edit di dalam folder kerja ke pengguna, sisanya ditolak.
+    "--permission-mode", r.access === "write" && !asksToWrite(r) ? "acceptEdits" : "default",
+    ...(asksToWrite(r) ? ["--permission-prompts", "host", "--permission-prompt-tool", CONFIRM_TOOL] : ["--permission-prompts", "none"]),
     "--system-prompt", r.sys,
     "--setting-sources", "",
   ]

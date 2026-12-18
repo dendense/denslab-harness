@@ -125,7 +125,7 @@ CREATE TABLE approvals (
 
 1. ~~Spike Claude~~ dan 2. ~~spike Codex~~: selesai, lihat "Hasil spike".
 3. ~~Tabel + socket + `confirm-mcp.mjs` + endpoint keputusan + tes~~ → `c3118cb`.
-4. Runner (jeda timeout, status menunggu) + argumen CLI + tes → commit.
+4. ~~Runner (jeda timeout, status menunggu) + argumen CLI + tes~~ → selesai; diuji nyata dengan Haiku di server uji (izinkan, tolak dengan alasan, izinkan semua). **Jangan build/restart layanan 4900 sebelum langkah 5**: agent Baca-tulis bawaannya *Selalu tanya*, dan tanpa kartu di panel permintaannya hanya bisa kedaluwarsa (tulis gagal).
 5. UI kartu, notifikasi, pengaturan per agent, i18n → uji Haiku → commit.
 6. Build, restart layanan, README.
 

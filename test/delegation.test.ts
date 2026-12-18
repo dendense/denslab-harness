@@ -5,7 +5,7 @@ import { TERSE_FALLBACK, parseDelegation, stripDelegation, summaryPrompt, terseS
 import type { AgentDTO } from "../src/lib/types.ts"
 
 const ag = (id: string, name: string, kind: AgentDTO["kind"] = "worker"): AgentDTO => ({
-  id, name, role: "r", kind, skills: [], model: null, sprite: { hair: "", shirt: "", skin: "", desk: "" }, app: null, paused: false, access: "web", workdir: null, appTools: [], skillIds: [], hasSession: false,
+  id, name, role: "r", kind, skills: [], model: null, sprite: { hair: "", shirt: "", skin: "", desk: "" }, app: null, paused: false, access: "web", confirm: true, workdir: null, appTools: [], skillIds: [], hasSession: false,
 })
 const team = [ag("orch", "Dens", "orchestrator"), ag("kode", "Kode"), ag("riset", "Riset"), ag("rin", "Rin")]
 
