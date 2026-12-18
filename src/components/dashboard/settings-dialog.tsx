@@ -1088,6 +1088,72 @@ interface ServerStatus {
   awake: { supported: boolean; enabled: boolean; active: boolean; since: number | null; running: number }
 }
 
+/* ---------- progres ke Obsidian (Tahap 8b) ---------- */
+function ObsidianSection({ config, value, onChange, onSaved }: { config: HarnessConfig; value: HarnessConfig["obsidian"]; onChange: (v: HarnessConfig["obsidian"]) => void; onSaved: (c: HarnessConfig) => void }) {
+  const toast = useToast()
+  const t = useT()
+  const [busy, setBusy] = React.useState<"save" | "flush" | null>(null)
+  const dirty = JSON.stringify(value) !== JSON.stringify(config.obsidian)
+
+  async function save() {
+    setBusy("save")
+    try {
+      const d = await saveConfig({ ...config, obsidian: value })
+      onSaved(d.config)
+      toast({ title: t("Pengaturan Obsidian disimpan"), description: value.enabled ? t("Catatan ditulis 30 detik setelah tugas selesai.") : undefined, tone: "success" })
+    } catch (e) {
+      toast({ title: t("Gagal menyimpan"), description: (e as Error).message, tone: "error" })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function flush() {
+    setBusy("flush")
+    try {
+      const res = await fetch("/api/server/obsidian", { method: "POST" })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(d.error ?? `HTTP ${res.status}`)
+      toast({ title: t("Ditulis ke vault"), description: (d.files as string[]).join("\n"), tone: "success" })
+    } catch (e) {
+      toast({ title: t("Gagal menulis ke vault"), description: (e as Error).message, tone: "error" })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <section className="grid gap-3">
+      <h3 className="text-sm font-bold">{t("Progres ke Obsidian")}</h3>
+      <label className="flex items-center gap-3">
+        <Switch checked={value.enabled} onCheckedChange={(v) => onChange({ ...value, enabled: v })} />
+        <span className="text-sm">{t("Tulis catatan proyek dan log harian ke vault Obsidian")}</span>
+      </label>
+      <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
+        <Field label={t("Folder vault")} htmlFor="ob-vault" hint={t("Folder yang berisi .obsidian/.")}>
+          <Input id="ob-vault" className="font-mono text-xs" value={value.vault} placeholder="~/Documents/vault" onChange={(e) => onChange({ ...value, vault: e.target.value })} />
+        </Field>
+        <Field label={t("Folder catatan")} htmlFor="ob-folder" hint={t("Relatif di dalam vault.")}>
+          <Input id="ob-folder" className="font-mono text-xs" value={value.folder} placeholder="10-Proyek" onChange={(e) => onChange({ ...value, folder: e.target.value })} />
+        </Field>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t("Tanpa token: harness menulis sendiri dari data tugas. Catatan proyek {note} hanya diubah di antara penanda harness, jadi teksmu di luar penanda aman. Log harian {log} hanya ditambah di akhir.", { note: `${value.folder || "."}/denslab-harness.md`, log: `${value.folder || "."}/denslab-harness/log/` })}
+      </p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" disabled={busy !== null || dirty || !config.obsidian.enabled} onClick={flush} title={dirty ? t("Simpan dulu") : undefined}>
+          {busy === "flush" && <LoaderCircleIcon className="animate-spin" />}
+          {t("Tulis sekarang")}
+        </Button>
+        <Button disabled={!dirty || busy !== null || (value.enabled && !value.vault.trim())} onClick={save}>
+          {busy === "save" && <LoaderCircleIcon className="animate-spin" />}
+          {t("Simpan Obsidian")}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: HarnessConfig) => void }) {
   const toast = useToast()
   const t = useT()
@@ -1109,7 +1175,8 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
     }
   }, [config])
   const M = MODES[c.mode]
-  const dirty = JSON.stringify(c) !== JSON.stringify(config)
+  // Obsidian punya tombol simpan sendiri; tombol mode hanya menyimpan sisanya.
+  const dirty = JSON.stringify({ ...c, obsidian: config.obsidian }) !== JSON.stringify(config)
   const up = st ? t("{h}j {m}m", { h: Math.floor(st.uptime / 3600), m: Math.floor((st.uptime % 3600) / 60) }) : "…"
   const svc = !st ? "…" : st.service.managed ? "launchd" : st.service.installed ? t("terpasang, tidak dipakai") : st.platform === "darwin" ? t("belum dipasang") : "—"
   const awake = !st ? "…" : !st.awake.supported ? t("tidak tersedia") : !st.awake.enabled ? t("mati") : st.awake.active ? t("aktif · {n} tugas", { n: st.awake.running }) : t("siaga")
@@ -1117,7 +1184,7 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
   async function save() {
     setBusy(true)
     try {
-      const d = await saveConfig(c)
+      const d = await saveConfig({ ...c, obsidian: config.obsidian })
       onSaved(d.config)
       toast({ title: t("Mode jalan disimpan"), description: c.mode === config.mode ? undefined : t("Pasang servicenya: {cmd}", { cmd: MODES[c.mode].cmd }), tone: "success" })
     } catch (e) {
@@ -1204,6 +1271,7 @@ function ServerTab({ config, onSaved }: { config: HarnessConfig; onSaved: (c: Ha
           </>
         )}
       </section>
+      <ObsidianSection config={config} value={c.obsidian} onChange={(obsidian) => setC({ ...c, obsidian })} onSaved={onSaved} />
       {st && !st.prod && st.service.installed && (
         <p className="text-sm text-warning">{t("Layanan terpasang, tapi halaman ini dilayani server dev. Hentikan `npm run dev` lalu `scripts/service.sh restart` agar memakai layanan.")}</p>
       )}

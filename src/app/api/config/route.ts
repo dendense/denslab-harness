@@ -4,7 +4,9 @@ import { z } from "zod"
 
 import { PASSWORD_MIN, configSchema } from "@/lib/config"
 import { checkPassword, hasSession, readConfig, setPassword, writeConfig } from "@/lib/server/auth"
+import { DATA_DIR } from "@/lib/server/db"
 import { fail, sameOrigin } from "@/lib/server/http"
+import { checkVault } from "@/lib/server/obsidian"
 import { listAgents, orchestrator, setAgentSession, updateAgent } from "@/lib/server/store"
 import { isRunning, pump, syncAwake } from "@/lib/server/runner"
 
@@ -25,6 +27,11 @@ export async function PUT(req: Request) {
   if (!(await hasSession())) return fail(401, "Sesi berakhir")
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? "Data tidak valid")
+  const obs = parsed.data.config.obsidian
+  if (obs.enabled) {
+    const v = checkVault(obs.vault, obs.folder, { protect: [process.cwd(), DATA_DIR] })
+    if (!v.ok) return fail(400, v.error)
+  }
   if (parsed.data.password) {
     if (!checkPassword(parsed.data.password.current)) return fail(401, "Password lama salah")
     setPassword(parsed.data.password.next)

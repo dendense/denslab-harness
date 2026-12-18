@@ -157,7 +157,7 @@ export function renderBlock(d: NoteData): string {
   if (!d.recent.length) out.push(x.none)
   for (const t of d.recent.slice(0, 10)) {
     const when = t.endedAt ?? t.createdAt
-    out.push(`- ${ymd(when)} ${hhmm(when)} · ${oneLine(t.agent, 40)} · #${t.id} ${oneLine(t.title, 80)} · ${t.status}${t.tokens ? ` · ${fmtTokens(t.tokens)}` : ""}`)
+    out.push(`- ${ymd(when)} ${hhmm(when)} · ${oneLine(t.agent, 40)} · #${t.id} ${oneLine(t.title, 80)} · ${t.status === "done" ? x.done : t.status === "failed" ? x.failed : t.status}${t.tokens ? ` · ${fmtTokens(t.tokens)}` : ""}`)
   }
   return out.join("\n")
 }

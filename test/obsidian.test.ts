@@ -52,7 +52,7 @@ test("renderBlock dan logLine", () => {
   assert.ok(b.includes("- **Dens** (orchestrator) — Orchestrator · `opus`"))
   assert.ok(b.includes("3 run · 2 selesai · 1 gagal · 12.3k token"))
   assert.ok(b.includes("claude · 5 jam: 60%"))
-  assert.ok(b.includes("2026-12-18 13:00 · Riset · #7 Riset / x baris · done · 1.5k"))
+  assert.ok(b.includes("2026-12-18 13:00 · Riset · #7 Riset / x baris · selesai · 1.5k"))
   assert.ok(!b.includes("-->"), "tidak bisa merusak penanda")
 
   const line = logLine({ at: d.now, agent: "Kode", title: "Ubah util", ok: true, tokens: 900, files: ["a.ts", "b.ts"], text: "## Selesai\n\nDetail" })
