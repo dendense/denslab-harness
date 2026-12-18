@@ -12,7 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    "prototype/**",
   ]),
   // Komponen Dens-UI disalin apa adanya dari kit agar mudah diperbarui; aturan React Compiler yang
   // ketat untuk kode aplikasi tidak diterapkan ke sana.

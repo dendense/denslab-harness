@@ -5,7 +5,7 @@ instalasi) dengan satu **Orchestrator** default. Kantor pixel 2D di tengah layar
 memperlihatkan siapa sedang mengerjakan apa. Rin Studio dan Trading Desk bisa dibuka
 di panel tengah tanpa pindah tab browser.
 
-Tanggal: 18 Des 2026 (rev. 2: mode jalan Mac/VPS) · Status: **konsep + prototype klik** (`prototype/index.html`)
+Tanggal: 18 Des 2026 (rev. 2: mode jalan Mac/VPS) · Status: **Tahap 0–7 terlaksana**; prototype klik Tahap 0 sudah dihapus (ada di riwayat git)
 
 ---
 
@@ -285,6 +285,6 @@ menampilkan status, agar limit tidak terpakai dua kali.
 3. Batas agent paralel default (usul: 3, karena limit akun).
 4. Nama orchestrator: "Dens"?
 5. Apakah agent boleh menulis ke repo Rin Studio/Trading, atau hanya memanggil API-nya?
-6. ~~VPS: sudah punya (provider/OS apa) atau perlu rekomendasi? Akses lewat Tailscale saja, atau perlu domain publik?~~ **Dijawab 2026-12-18: tetap di Mac dulu; VPS ditunda (lihat docs/TAHAP-8.md §8c).**
+6. ~~VPS: sudah punya (provider/OS apa) atau perlu rekomendasi? Akses lewat Tailscale saja, atau perlu domain publik?~~ **Dijawab 2026-12-18: tetap di Mac dulu; VPS ditunda (lihat docs/VPS.md).**
 7. ~~Mac: cukup "tahan tidur saat ada tugas", atau mau selalu terjaga saat dicolok listrik?~~ **Dijawab 2026-12-18: tahan tidur saat ada tugas.**
 8. Tahap 7–9 dikerjakan setelah tahap 6, atau LaunchAgent (tahap 7) ditarik lebih awal agar harness sudah awet sejak tahap 2?

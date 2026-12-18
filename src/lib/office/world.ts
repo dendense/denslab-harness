@@ -83,7 +83,7 @@ export class OfficeWorld {
     const orch = list.find((a) => a.kind === "orchestrator")
     for (const dto of list) {
       let a = this.agent(dto.id)
-      const live = tasks.find((t) => t.agentId === dto.id && (t.status === "running" || t.status === "needs_confirm"))
+      const live = tasks.find((t) => t.agentId === dto.id && t.status === "running")
       if (!a) {
         const at = !this.synced ? (live || dto.kind === "orchestrator" ? "desk" : IDLE_SPOTS[this.agents.length % IDLE_SPOTS.length]) : DOOR_TILE
         a = this.spawn(dto, at)
@@ -231,7 +231,7 @@ export class OfficeWorld {
           a.task.progress += dt * 2.5
           if (a.task.progress >= 100) a.task.progress = 4
         }
-        a.state = !a.seated ? "walking" : a.task.status === "needs_confirm" || a.task.asking ? "waiting" : "working"
+        a.state = !a.seated ? "walking" : a.task.asking ? "waiting" : "working"
         continue
       }
       if (a.doneT > 0) {

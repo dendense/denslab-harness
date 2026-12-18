@@ -94,7 +94,7 @@ flowchart LR
 3. Runner menjalankan CLI per agent dengan batas akses masing-masing, lalu mengalirkan progres ke kantor pixel dan chat.
 4. Setelah semua anggota selesai, Dens merangkum hasilnya untukmu.
 
-Konsep lengkap: [docs/CONCEPT.md](docs/CONCEPT.md) · Prototype awal: [prototype/index.html](prototype/index.html)
+Konsep lengkap: [docs/CONCEPT.md](docs/CONCEPT.md) · Konfirmasi tulis: [docs/KONFIRMASI.md](docs/KONFIRMASI.md) · Mode VPS (ditunda): [docs/VPS.md](docs/VPS.md)
 
 ## 🚀 Mulai cepat
 

@@ -45,7 +45,7 @@ export interface AgentDTO {
   skillIds: string[]
 }
 
-export type TaskStatus = "queued" | "running" | "needs_confirm" | "done" | "failed"
+export type TaskStatus = "queued" | "running" | "done" | "failed"
 
 export type TaskKind = "user" | "delegated" | "summary"
 

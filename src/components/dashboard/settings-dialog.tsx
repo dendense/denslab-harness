@@ -886,7 +886,7 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
   )
 }
 
-const RUN_STATUS: Record<TaskDTO["status"], string> = { queued: k("antre"), running: k("berjalan"), needs_confirm: k("menunggu"), done: k("selesai"), failed: k("gagal") }
+const RUN_STATUS: Record<TaskDTO["status"], string> = { queued: k("antre"), running: k("berjalan"), done: k("selesai"), failed: k("gagal") }
 const KIND_TXT: Record<TaskDTO["kind"], string | null> = { user: null, delegated: k("delegasi"), summary: k("rangkuman") }
 const hhmm = (ms: number | null, locale: string) => (ms ? new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : "—")
 const dur = (a: number | null, b: number | null, lang: Lang) => {
@@ -929,13 +929,11 @@ function RunsTab({ store }: { store: HarnessStore }) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("Semua status")}</SelectItem>
-            {(Object.keys(RUN_STATUS) as TaskDTO["status"][])
-              .filter((st) => st !== "needs_confirm")
-              .map((st) => (
-                <SelectItem key={st} value={st}>
-                  {t(RUN_STATUS[st])}
-                </SelectItem>
-              ))}
+            {(Object.keys(RUN_STATUS) as TaskDTO["status"][]).map((st) => (
+              <SelectItem key={st} value={st}>
+                {t(RUN_STATUS[st])}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <span className="ml-auto text-xs text-muted-foreground">

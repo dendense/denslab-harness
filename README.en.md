@@ -94,7 +94,7 @@ flowchart LR
 3. The runner starts each agent's CLI with that agent's access limits and streams progress to the pixel office and the chat.
 4. Once every member is done, Dens summarizes the results for you.
 
-Full concept (Indonesian): [docs/CONCEPT.md](docs/CONCEPT.md) · Early prototype: [prototype/index.html](prototype/index.html)
+Full concept (Indonesian): [docs/CONCEPT.md](docs/CONCEPT.md) · Write confirmation: [docs/KONFIRMASI.md](docs/KONFIRMASI.md) · VPS mode (deferred): [docs/VPS.md](docs/VPS.md)
 
 ## 🚀 Quick start
 

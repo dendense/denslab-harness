@@ -85,7 +85,6 @@ function InlineText({ text }: { text: string }) {
 const STATUS_BADGE: Record<TaskDTO["status"], { label: string; variant: "soft" | "highlight" | "secondary" | "success" | "destructive" }> = {
   queued: { label: k("antre"), variant: "secondary" },
   running: { label: k("jalan"), variant: "soft" },
-  needs_confirm: { label: k("konfirmasi"), variant: "highlight" },
   done: { label: k("selesai"), variant: "success" },
   failed: { label: k("gagal"), variant: "destructive" },
 }
@@ -142,7 +141,7 @@ function TodoItem({ t, store, onJump }: { t: TaskDTO; store: HarnessStore; onJum
 function TodoPopover({ store, onJump, open, onOpenChange }: { store: HarnessStore; onJump: (agentId: string) => void; open: boolean; onOpenChange: (o: boolean) => void }) {
   const tr = useT()
   const [filter, setFilter] = React.useState<Filter>("active")
-  const active = store.tasks.filter((t) => t.status === "running" || t.status === "queued" || t.status === "needs_confirm")
+  const active = store.tasks.filter((t) => t.status === "running" || t.status === "queued")
   const shown = (filter === "all" ? store.tasks : filter === "active" ? active : store.tasks.filter((t) => t.status === "done" || t.status === "failed")).slice().reverse()
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
