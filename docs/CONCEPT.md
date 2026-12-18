@@ -285,6 +285,6 @@ menampilkan status, agar limit tidak terpakai dua kali.
 3. Batas agent paralel default (usul: 3, karena limit akun).
 4. Nama orchestrator: "Dens"?
 5. Apakah agent boleh menulis ke repo Rin Studio/Trading, atau hanya memanggil API-nya?
-6. VPS: sudah punya (provider/OS apa) atau perlu rekomendasi? Akses lewat Tailscale saja, atau perlu domain publik?
+6. ~~VPS: sudah punya (provider/OS apa) atau perlu rekomendasi? Akses lewat Tailscale saja, atau perlu domain publik?~~ **Dijawab 2026-12-18: tetap di Mac dulu; VPS ditunda (lihat docs/TAHAP-8.md §8c).**
 7. ~~Mac: cukup "tahan tidur saat ada tugas", atau mau selalu terjaga saat dicolok listrik?~~ **Dijawab 2026-12-18: tahan tidur saat ada tugas.**
 8. Tahap 7–9 dikerjakan setelah tahap 6, atau LaunchAgent (tahap 7) ditarik lebih awal agar harness sudah awet sejak tahap 2?

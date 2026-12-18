@@ -113,7 +113,12 @@ Opsional nanti (butuh token, jadi mati bawaan): agent menulis ringkasan pelajara
 
 ## 8c. VPS (Tahap 8 lama di CONCEPT.md §6.2–6.3)
 
-Masih menunggu **pertanyaan terbuka #6**: VPS mana, sudah ada Tailscale atau belum, dan apakah
+**Keputusan Deny 18 Des 2026: tetap di Mac dulu (LaunchAgent), 8c ditunda.** Rekomendasi bila nanti
+dibuka lagi: Vultr Singapura 2 vCPU / 4 GB, Ubuntu 24.04, akses hanya lewat Tailscale; Rin Studio &
+Trading Desk tetap di Mac lewat `harness-node`; login Claude di VPS pakai `claude setup-token`
+(cek dulu di dokumentasi resmi apakah mode `-p` tetap memakai kuota langganan). Cek harga ulang saat itu.
+
+Catatan awal: menunggu **pertanyaan terbuka #6**: VPS mana, sudah ada Tailscale atau belum, dan apakah
 Rin Studio/Trading Desk tetap di Mac (lewat harness-node) atau ikut pindah. Jangan mulai
 sebelum Deny menjawab.
 
