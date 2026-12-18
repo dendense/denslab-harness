@@ -89,7 +89,8 @@ CREATE TABLE approvals (
 );
 ```
 
-- `POST /api/approvals/request` (internal): hanya dari 127.0.0.1 dengan **token acak per run** yang
+- **Dikerjakan berbeda (langkah 3):** bukan endpoint HTTP, melainkan socket Unix `data/confirm.sock` (izin 0600), supaya tidak bergantung port 4900/4901 dan tidak pernah terbuka ke jaringan. Token acak per run tetap wajib.
+- ~~`POST /api/approvals/request` (internal):~~ hanya dari 127.0.0.1 dengan **token acak per run** yang
   diberikan lewat env ke `confirm-mcp.mjs`/hook. Menahan koneksi (long-poll) sampai diputuskan.
 - `POST /api/approvals/[id]` (panel, sesi login + same-origin): `{decision: "allow"|"deny", note?}`.
 - Event SSE baru `approval` (dibuat/diputuskan); snapshot memuat yang masih pending.
@@ -123,7 +124,7 @@ CREATE TABLE approvals (
 ## Urutan kerja
 
 1. ~~Spike Claude~~ dan 2. ~~spike Codex~~: selesai, lihat "Hasil spike".
-3. Tabel + endpoint + `confirm-mcp.mjs` + tes → commit.
+3. ~~Tabel + socket + `confirm-mcp.mjs` + endpoint keputusan + tes~~ → `c3118cb`.
 4. Runner (jeda timeout, status menunggu) + argumen CLI + tes → commit.
 5. UI kartu, notifikasi, pengaturan per agent, i18n → uji Haiku → commit.
 6. Build, restart layanan, README.
