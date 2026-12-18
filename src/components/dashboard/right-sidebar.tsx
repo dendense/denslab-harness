@@ -1,0 +1,406 @@
+"use client"
+
+import { ArrowUpIcon, FileDiffIcon, ListTodoIcon, MessageSquarePlusIcon, PanelRightCloseIcon, PanelRightOpenIcon, SquareIcon } from "lucide-react"
+import * as React from "react"
+
+import { Portrait } from "@/components/office/office-canvas"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useStore, type HarnessStore } from "@/lib/client/harness-store"
+import { stripDelegation } from "@/lib/delegation"
+import type { MessageDTO, TaskDTO } from "@/lib/types"
+import { cn } from "@/lib/utils"
+
+type Filter = "all" | "active" | "done"
+
+/** **tebal**, `kode`, [teks](url) dan baris baru. Tanpa innerHTML. */
+/** Markdown ringan: blok kode ``` dirender sebagai <pre>, sisanya per baris lewat InlineText. */
+export function RichText({ text }: { text: string }) {
+  // Bagian ganjil = isi blok kode (pagar ``` beserta bahasanya dibuang). Blok yang belum tertutup saat streaming ikut tampil sebagai kode.
+  const parts = text.split(/^```[\w+-]*[ \t]*$/m)
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 ? (
+          <pre key={i} className="my-1.5 overflow-x-auto rounded-xl bg-muted px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre">
+            <code>{part.replace(/^\n|\n$/g, "")}</code>
+          </pre>
+        ) : (
+          <InlineText key={i} text={part.replace(/^\n|\n$/g, "")} />
+        ),
+      )}
+    </>
+  )
+}
+
+function InlineText({ text }: { text: string }) {
+  if (!text) return null
+  return (
+    <>
+      {text.split("\n").map((raw, li) => {
+        // Judul markdown (#) jadi teks tebal; garis --- dibuang.
+        const heading = /^#{1,6}\s+/.test(raw)
+        const line = heading ? `**${raw.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, "")}**` : /^-{3,}$/.test(raw.trim()) ? "" : raw
+        return (
+        <React.Fragment key={li}>
+          {li > 0 && <br />}
+          {line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/)[^)\s]+\)|https?:\/\/[^\s)]+)/g).map((part, i) => {
+            // Tautan ke file lokal ([util.js](/Users/…)) tidak bisa dibuka dari browser: tampilkan namanya saja.
+            const local = /^\[([^\]]+)\]\((\/[^)\s]+)\)$/.exec(part)
+            if (local)
+              return (
+                <code key={i} className="rounded bg-muted px-1 font-mono text-[0.92em]" title={local[2]}>
+                  {local[1]}
+                </code>
+              )
+            if (part.startsWith("**") && part.endsWith("**")) return <b key={i}>{part.slice(2, -2)}</b>
+            if (part.startsWith("`") && part.endsWith("`"))
+              return (
+                <code key={i} className="rounded bg-muted px-1 font-mono text-[0.92em]">
+                  {part.slice(1, -1)}
+                </code>
+              )
+            const md = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/)
+            const url = md ? md[2] : /^https?:\/\//.test(part) ? part : null
+            if (url)
+              return (
+                <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2 [overflow-wrap:anywhere]">
+                  {md ? md[1] : part}
+                </a>
+              )
+            return part
+          })}
+        </React.Fragment>
+        )
+      })}
+    </>
+  )
+}
+
+const STATUS_BADGE: Record<TaskDTO["status"], { label: string; variant: "soft" | "highlight" | "secondary" | "success" | "destructive" }> = {
+  queued: { label: "antre", variant: "secondary" },
+  running: { label: "jalan", variant: "soft" },
+  needs_confirm: { label: "konfirmasi", variant: "highlight" },
+  done: { label: "selesai", variant: "success" },
+  failed: { label: "gagal", variant: "destructive" },
+}
+
+function TodoItem({ t, store, onJump }: { t: TaskDTO; store: HarnessStore; onJump: (agentId: string) => void }) {
+  const a = store.agent(t.agentId)
+  const s = STATUS_BADGE[t.status]
+  const done = t.status === "done" || t.status === "failed"
+  const live = t.status === "running" || t.status === "queued"
+  return (
+    <li className="group relative">
+      <button onClick={() => onJump(t.agentId)} className="grid w-full gap-1.5 rounded-2xl p-2.5 text-left transition-colors hover:bg-accent">
+        <span className="flex items-start gap-2">
+          <span className={cn("min-w-0 flex-1 text-[13.5px] leading-snug font-semibold", done && "text-muted-foreground")}>{t.title}</span>
+          <Badge variant={s.variant} className="shrink-0">
+            {s.label}
+          </Badge>
+        </span>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          {a && <Portrait agent={a} className="size-4 rounded-[5px]" />}
+          {a?.name ?? "agent dihapus"}
+          {t.kind === "delegated" && <span className="shrink-0">· dari {store.orchestrator()?.name ?? "orchestrator"}</span>}
+          {t.status === "running" && (
+            <>
+              <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                <i className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${t.progress}%` }} />
+              </span>
+              <span className="font-mono">{Math.floor(t.progress)}%</span>
+            </>
+          )}
+          {t.status === "failed" && t.error && <span className="truncate text-destructive">{t.error}</span>}
+          {t.status === "done" && <span className="ml-auto font-mono">{((t.tokensIn + t.tokensOut) / 1000).toFixed(1)}k token</span>}
+        </span>
+        {t.status === "running" && store.activity.get(t.id) && <span className="truncate text-xs text-primary">{store.activity.get(t.id)}</span>}
+      </button>
+      {live && (
+        <Button
+          variant="secondary"
+          size="icon-sm"
+          onClick={() => store.stop(t.id)}
+          className="absolute right-2 bottom-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          aria-label={`Hentikan: ${t.title}`}
+          title={t.status === "queued" ? "Batalkan" : "Hentikan"}
+        >
+          <SquareIcon className="size-3.5" />
+        </Button>
+      )}
+    </li>
+  )
+}
+
+/** Daftar todo di popup; dibuka dari tombol di kepala chat. */
+function TodoPopover({ store, onJump, open, onOpenChange }: { store: HarnessStore; onJump: (agentId: string) => void; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const [filter, setFilter] = React.useState<Filter>("active")
+  const active = store.tasks.filter((t) => t.status === "running" || t.status === "queued" || t.status === "needs_confirm")
+  const shown = (filter === "all" ? store.tasks : filter === "active" ? active : store.tasks.filter((t) => t.status === "done" || t.status === "failed")).slice().reverse()
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button variant={active.length ? "soft" : "ghost"} size="sm" className="gap-1.5 rounded-full" aria-label={`Todo, ${active.length} aktif`} title="Todo (T)">
+          <ListTodoIcon />
+          Todo
+          {active.length > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 font-mono text-[11px] text-primary-foreground">{active.length}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="flex w-[min(380px,calc(100vw-24px))] flex-col" style={{ maxHeight: "min(560px, calc(100dvh - 120px))" }} aria-label="Todo">
+        <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
+          <h2 className="text-[15px] font-bold">Todo</h2>
+          <span className="font-mono text-xs text-muted-foreground">{active.length} aktif</span>
+          <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)} className="ml-auto">
+            <TabsList className="h-8">
+              <TabsTrigger value="active" className="h-6 px-2.5 text-xs">
+                Aktif
+              </TabsTrigger>
+              <TabsTrigger value="done" className="h-6 px-2.5 text-xs">
+                Selesai
+              </TabsTrigger>
+              <TabsTrigger value="all" className="h-6 px-2.5 text-xs">
+                Semua
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+        <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Daftar todo">
+          {shown.length ? (
+            shown.map((t) => (
+              <TodoItem
+                key={t.id}
+                t={t}
+                store={store}
+                onJump={(id) => {
+                  onOpenChange(false)
+                  onJump(id)
+                }}
+              />
+            ))
+          ) : (
+            <li className="p-6 text-center text-sm text-muted-foreground">{filter === "active" ? "Tidak ada tugas berjalan. Tulis perintah di chat." : "Belum ada tugas di sini."}</li>
+          )}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
+  if (m.role === "sys")
+    return (
+      <li className="text-center font-mono text-[11px] text-muted-foreground">
+        <RichText text={m.text} />
+      </li>
+    )
+  if (m.role === "user")
+    return (
+      <li className="ml-8 self-end rounded-[18px] rounded-br-md bg-primary px-3.5 py-2 text-[13.5px] leading-snug [overflow-wrap:anywhere] whitespace-pre-wrap text-primary-foreground">
+        {m.text}
+      </li>
+    )
+  const a = store.agent(m.agentId)
+  const task = m.taskId ? store.tasks.find((t) => t.id === m.taskId) : null
+  // Tugas yang diulang (setelah server dimulai ulang) punya pesan baru; pesan lama tidak ikut "bekerja".
+  const cur = task && (task.messageId === null || task.messageId === m.id) ? task : null
+  const activity = cur ? store.activity.get(cur.id) : undefined
+  // Blok <delegasi> milik orchestrator disembunyikan, juga saat masih mengalir.
+  const shown = a?.kind === "orchestrator" ? stripDelegation(m.text) || (m.status === "streaming" ? "" : m.text) : m.text
+  return (
+    <li className="mr-2 flex items-start gap-2">
+      {a && <Portrait agent={a} className="mt-0.5 size-7" />}
+      <div className="min-w-0 flex-1">
+        <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+          <b className="text-foreground">{a?.name ?? "Agent"}</b>
+          {task?.kind === "delegated" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">tugas dari {store.orchestrator()?.name ?? "orchestrator"}</span>}
+          {task?.kind === "summary" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">rangkuman tim</span>}
+          {cur?.status === "running" && <span className="truncate">{activity ?? "sedang bekerja…"}</span>}
+          {cur?.status === "queued" && <span>antre</span>}
+          {cur && cur.status === "done" && cur.tools.length > 0 && <span className="truncate">· {[...new Set(cur.tools)].join(", ")}</span>}
+        </div>
+        <div className={cn("w-fit max-w-full rounded-[18px] rounded-tl-md bg-surface px-3.5 py-2 text-[13.5px] leading-relaxed [overflow-wrap:anywhere] ring-1 ring-border/70", m.status === "error" && "ring-destructive/40")}>
+          {shown ? (
+            <RichText text={shown} />
+          ) : (
+            <span className="dh-typing" aria-label="mengetik">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+        </div>
+        {cur && cur.files.length > 0 && (
+          <details className="mt-1 text-xs text-muted-foreground">
+            <summary className="w-fit cursor-pointer rounded-full px-2 py-0.5 hover:bg-accent hover:text-foreground">
+              <FileDiffIcon className="mr-1 inline size-3.5 align-[-3px]" />
+              {cur.status === "running" ? "Sedang mengubah" : "Mengubah"} {cur.files.length} file
+            </summary>
+            <ul className="mt-1 ml-2 grid gap-0.5 font-mono text-[11.5px]">
+              {cur.files.map((f) => (
+                <li key={f} className="truncate" title={f}>
+                  {f}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {cur?.status === "running" && (
+          <Button variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs text-muted-foreground" onClick={() => store.stop(cur.id)}>
+            <SquareIcon className="size-3" />
+            Hentikan
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}
+
+export function RightSidebar({
+  store,
+  rail,
+  onToggle,
+  onJump,
+  inputRef,
+  todoOpen,
+  onTodoOpenChange,
+}: {
+  store: HarnessStore
+  rail: boolean
+  onToggle: () => void
+  onJump: (agentId: string) => void
+  inputRef: React.RefObject<HTMLTextAreaElement | null>
+  todoOpen: boolean
+  onTodoOpenChange: (o: boolean) => void
+}) {
+  useStore(store)
+  const [text, setText] = React.useState("")
+  const [sending, setSending] = React.useState(false)
+  const list = React.useRef<HTMLUListElement>(null)
+  const stick = React.useRef(true)
+  const active = store.tasks.filter((t) => t.status === "running" || t.status === "queued").length
+  const orch = store.orchestrator()
+  const last = store.messages.at(-1)
+
+  React.useEffect(() => {
+    const el = list.current
+    if (el && stick.current) el.scrollTop = el.scrollHeight
+  }, [store.messages.length, last?.text.length, last?.status])
+
+  const send = async () => {
+    const v = text.trim()
+    if (!v || sending) return
+    setSending(true)
+    stick.current = true
+    const ok = await store.send(v)
+    setSending(false)
+    if (ok) setText("")
+  }
+
+  const mention = /^@([\p{L}\d_-]+)/u.exec(text)?.[1]?.toLowerCase()
+  const target = (mention && store.agents.find((a) => a.name.toLowerCase() === mention)) || orch
+
+  if (rail)
+    return (
+      <aside id="right-sidebar" aria-label="Chat agent" className="flex h-full flex-col items-center gap-2 overflow-hidden rounded-[22px] bg-card py-3 shadow-panel ring-1 ring-border/60">
+        <Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label="Buka sidebar kanan" title="Buka sidebar kanan (⌘J)" aria-controls="right-sidebar">
+          <PanelRightOpenIcon />
+        </Button>
+        <span className="mt-2 grid size-9 place-items-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary" title={`${active} tugas aktif`}>
+          {active}
+        </span>
+      </aside>
+    )
+
+  return (
+    <aside id="right-sidebar" aria-label="Chat agent" className="flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] bg-card shadow-panel ring-1 ring-border/60">
+      <div className="flex items-center gap-2 border-b border-border/70 px-3 py-2.5">
+        <Button variant="ghost" size="icon-sm" onClick={onToggle} aria-label="Lipat sidebar kanan" title="Lipat sidebar kanan (⌘J)" aria-controls="right-sidebar">
+          <PanelRightCloseIcon />
+        </Button>
+        <div className="min-w-0">
+          <h2 className="text-[15px] leading-tight font-bold">Chat</h2>
+          <p className="truncate text-[11.5px] text-muted-foreground">
+            {store.conn === "offline" ? <span className="text-destructive">terputus, menyambung ulang…</span> : <>ke {orch?.name ?? "orchestrator"} · @nama untuk agent lain</>}
+          </p>
+        </div>
+        <div className="ml-auto flex items-center gap-1">
+          {target && target.hasSession && (
+            <Button variant="ghost" size="icon-sm" onClick={() => store.resetSession(target.id)} aria-label={`Percakapan baru dengan ${target.name}`} title={`Percakapan baru dengan ${target.name}`}>
+              <MessageSquarePlusIcon />
+            </Button>
+          )}
+          <TodoPopover store={store} onJump={onJump} open={todoOpen} onOpenChange={onTodoOpenChange} />
+        </div>
+      </div>
+      <ul
+        ref={list}
+        onScroll={(e) => {
+          const el = e.currentTarget
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+        }}
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4"
+        aria-live="polite"
+        aria-label="Percakapan"
+      >
+        {!store.ready ? (
+          <li className="m-auto text-sm text-muted-foreground">Menyambung…</li>
+        ) : store.messages.length === 0 ? (
+          <li className="m-auto max-w-[260px] text-center text-sm text-muted-foreground">
+            Tulis perintah untuk <b className="text-foreground">{orch?.name}</b>. Jawaban datang langsung dari {orch ? "akun AI kamu" : "agent"}, lewat CLI di komputer ini.
+          </li>
+        ) : (
+          store.messages.map((m) => <Message key={m.id} m={m} store={store} />)
+        )}
+      </ul>
+      <form
+        className="m-3 mt-0 rounded-[18px] bg-surface p-2 ring-1 ring-border/70 focus-within:ring-2 focus-within:ring-ring/50"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send()
+        }}
+      >
+        <label htmlFor="cmd" className="sr-only">
+          Perintah untuk agent
+        </label>
+        <textarea
+          id="cmd"
+          ref={inputRef}
+          rows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void send()
+            }
+          }}
+          placeholder={`Perintah untuk ${orch?.name ?? "orchestrator"}… (Shift+Enter baris baru)`}
+          className="block max-h-48 w-full resize-none bg-transparent px-2 py-1 text-[13.5px] leading-snug outline-none [field-sizing:content] placeholder:text-muted-foreground"
+        />
+        <div className="flex items-center gap-1.5 px-1">
+          {store.agents
+            .filter((a) => a.kind !== "orchestrator")
+            .slice(0, 5)
+            .map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => {
+                  setText((t) => `@${a.name.toLowerCase()} ${t.replace(/^@\S+\s*/, "")}`)
+                  inputRef.current?.focus()
+                }}
+                className={cn("rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:text-foreground", mention === a.name.toLowerCase() && "bg-primary/15 text-primary")}
+              >
+                @{a.name.toLowerCase()}
+              </button>
+            ))}
+          <Button type="submit" size="icon-sm" className="ml-auto rounded-full" disabled={!text.trim() || sending} aria-label={`Kirim ke ${target?.name ?? "agent"}`}>
+            <ArrowUpIcon />
+          </Button>
+        </div>
+      </form>
+    </aside>
+  )
+}

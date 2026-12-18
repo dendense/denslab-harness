@@ -1,0 +1,269 @@
+// Menggambar satu frame kantor dari state simulasi.
+import { DESKS, H, T, W, buildBackground, isNightHour } from "./map"
+import type { Agent, OfficeWorld } from "./world"
+
+export type NightMode = "auto" | "day" | "night"
+
+let bg: (HTMLCanvasElement & { night?: boolean; hour?: number }) | null = null
+
+export function isNight(mode: NightMode) {
+  return mode === "auto" ? isNightHour() : mode === "night"
+}
+
+export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: number, opts: { night: NightMode; selected?: Agent | null; hovered?: Agent | null }) {
+  const night = isNight(opts.night)
+  const hr = new Date().getHours()
+  if (!bg || bg.hour !== hr || bg.night !== night) {
+    bg = buildBackground(night)
+    bg.night = night
+    bg.hour = hr
+  }
+  g.imageSmoothingEnabled = false
+  g.drawImage(bg, 0, 0)
+  drawScreens(g, sim, t)
+
+  const now = new Date()
+  g.fillStyle = "#f5f7f6"
+  g.beginPath()
+  g.arc(16 * T + 8, T + 8, 6, 0, 7)
+  g.fill()
+  g.strokeStyle = "#0f1716"
+  g.lineWidth = 1
+  g.beginPath()
+  g.moveTo(16 * T + 8, T + 8)
+  const ha = (((now.getHours() % 12) + now.getMinutes() / 60) / 12) * Math.PI * 2
+  const ma = (now.getMinutes() / 60) * Math.PI * 2
+  g.lineTo(16 * T + 8 + Math.sin(ha) * 3, T + 8 - Math.cos(ha) * 3)
+  g.moveTo(16 * T + 8, T + 8)
+  g.lineTo(16 * T + 8 + Math.sin(ma) * 5, T + 8 - Math.cos(ma) * 5)
+  g.stroke()
+
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 4; j++) {
+      g.fillStyle = Math.sin(t * (3 + i + j) + i * j) > 0.2 ? (j % 2 ? "#ff8a00" : "#2fbf71") : "#2b3533"
+      g.fillRect(27 * T + 6 + j * 6, 12 * T - 2 + i * 7, 2, 2)
+    }
+  for (let i = 0; i < 3; i++) {
+    const p = (t * 0.8 + i / 3) % 1
+    g.fillStyle = `rgba(255,255,255,${0.6 * (1 - p)})`
+    g.fillRect(1 * T + 8 + Math.sin(p * 6 + i) * 2, 11 * T - 6 - p * 10, 1, 1)
+  }
+  DESKS.forEach((d) => {
+    if (!sim.agents.some((a) => a.seated && a.desk === d.id)) {
+      g.fillStyle = "#2b3533"
+      g.fillRect(d.seat[0] - 5, d.seat[1] - 6, 10, 6)
+      g.fillStyle = "#1b2221"
+      g.fillRect(d.seat[0] - 6, d.seat[1] - 4, 12, 4)
+    }
+  })
+  ;[...sim.agents].sort((a, b) => a.py - b.py).forEach((a) => drawAgent(g, a, t, a === opts.selected, a === opts.hovered))
+
+  sim.planes.forEach((p) => {
+    const k = Math.min(1, p.t / p.dur)
+    const x = p.x0 + (p.x1 - p.x0) * k
+    const y = p.y0 + (p.y1 - p.y0) * k - Math.sin(Math.PI * k) * 28
+    g.fillStyle = "rgba(0,0,0,.2)"
+    g.fillRect(Math.round(x) - 2, Math.round(p.y0 + (p.y1 - p.y0) * k), 4, 1)
+    g.fillStyle = "#ffffff"
+    g.beginPath()
+    g.moveTo(x + 4, y)
+    g.lineTo(x - 3, y - 3)
+    g.lineTo(x - 1, y)
+    g.lineTo(x - 3, y + 3)
+    g.closePath()
+    g.fill()
+  })
+
+  if (night) {
+    g.fillStyle = "rgba(10,18,44,.42)"
+    g.fillRect(0, 0, W, H)
+    g.globalCompositeOperation = "lighter"
+    sim.agents.forEach((a) => {
+      if (!(a.seated && (a.state === "working" || a.state === "waiting"))) return
+      const d = sim.deskOf(a)
+      const cx = d.x * T + (d.w * T) / 2
+      const cy = d.y * T + 4
+      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 26)
+      gr.addColorStop(0, "rgba(25,163,164,.35)")
+      gr.addColorStop(1, "rgba(25,163,164,0)")
+      g.fillStyle = gr
+      g.fillRect(cx - 26, cy - 26, 52, 52)
+    })
+    ;(
+      [
+        [16, 1],
+        [5, 12],
+        [26, 6],
+      ] as const
+    ).forEach(([x, y]) => {
+      const gr = g.createRadialGradient(x * T + 8, y * T + 8, 2, x * T + 8, y * T + 8, 40)
+      gr.addColorStop(0, "rgba(255,190,110,.18)")
+      gr.addColorStop(1, "rgba(255,190,110,0)")
+      g.fillStyle = gr
+      g.fillRect(x * T - 32, y * T - 32, 80, 80)
+    })
+    g.globalCompositeOperation = "source-over"
+  }
+}
+
+function drawScreens(g: CanvasRenderingContext2D, sim: OfficeWorld, t: number) {
+  DESKS.forEach((d) => {
+    const owner = sim.agents.find((a) => a.desk === d.id)
+    const working = owner && owner.seated && (owner.state === "working" || owner.state === "waiting")
+    d.screens.forEach(([x, y, w, h], si) => {
+      g.fillStyle = working ? "#0e2a2a" : owner ? "#13201f" : "#0e1514"
+      g.fillRect(x, y, w, h)
+      if (!working) {
+        if (owner) {
+          g.fillStyle = "#19a3a4"
+          g.fillRect(x + ((Math.floor(t * 2) + si * 3) % (w - 2)), y + h - 2, 2, 1)
+        }
+        return
+      }
+      if (d.kind === "trade") {
+        for (let i = 0; i < w - 1; i += 2) {
+          const v = Math.sin(i * 0.9 + t * 2 + si * 2) * 2 + Math.sin(i * 0.37 + si) * 1.5
+          g.fillStyle = Math.sin(i * 1.7 + t + si) > 0 ? "#2fbf71" : "#f74835"
+          g.fillRect(x + i, y + 3 + Math.round(v / 2), 1, 2 + (i % 3))
+        }
+      } else if (d.kind === "art") {
+        g.fillStyle = "#fbe3ee"
+        g.fillRect(x, y, w, h)
+        g.fillStyle = "#e489b4"
+        g.fillRect(x + 3, y + 2, 4, 4)
+        g.fillStyle = "#f74835"
+        g.fillRect(x + 2 + (Math.floor(t * 6) % (w - 4)), y + h - 2, 2, 1)
+      } else if (d.kind === "boss") {
+        g.fillStyle = "#ff8a00"
+        g.fillRect(x + 1, y + 1, 4, 2)
+        g.fillStyle = "#19a3a4"
+        g.fillRect(x + 6, y + 1, w - 8, 2)
+        for (let i = 0; i < 4; i++) {
+          const k = (Math.floor(t * 3) + i) % 4
+          g.fillStyle = "#c0ebd7"
+          g.fillRect(x + 1 + i * 3, y + h - 1 - k, 2, 1 + k)
+        }
+      } else {
+        const off = Math.floor(t * 6)
+        for (let r = 0; r < 4; r++) {
+          const ln = (((r + off) * 7) % (w - 3)) + 2
+          g.fillStyle = ["#19a3a4", "#ff9a1f", "#c0ebd7", "#53a3ff"][(r + off) % 4]
+          g.fillRect(x + 1 + (r % 2) * 2, y + 1 + r * 2, Math.min(ln, w - 3), 1)
+        }
+      }
+    })
+  })
+}
+
+export function drawAgent(g: CanvasRenderingContext2D, a: Agent, t: number, selected = false, hovered = false) {
+  const x = Math.round(a.px)
+  const y = Math.round(a.py)
+  const R = (dx: number, dy: number, w: number, h: number, c: string) => {
+    g.fillStyle = c
+    g.fillRect(x + dx, y + dy, w, h)
+  }
+  g.fillStyle = "rgba(0,0,0,.22)"
+  g.beginPath()
+  g.ellipse(x, y, 5, 2, 0, 0, 7)
+  g.fill()
+  if (selected || hovered) {
+    g.strokeStyle = selected ? "#ff8a00" : "rgba(255,255,255,.7)"
+    g.lineWidth = 1
+    g.setLineDash([2, 2])
+    g.beginPath()
+    g.ellipse(x, y, 8, 3.5, 0, 0, 7)
+    g.stroke()
+    g.setLineDash([])
+  }
+  const pants = "#2b3533"
+  const orch = a.kind === "orchestrator"
+  if (a.seated) {
+    R(-5, -6, 10, 6, "#2b3533")
+    const typing = a.state === "working" ? Math.floor(t * 10 + a.px) % 2 : 0
+    R(-4, -12, 8, 7, a.shirt)
+    R(-5, -12 + typing, 1, 4, a.shirt)
+    R(4, -12 + (1 - typing), 1, 4, a.shirt)
+    R(-4, -19, 8, 7, a.skin)
+    R(-4, -19, 8, 6, a.hair)
+    R(-2, -13, 4, 1, a.skin)
+    if (orch) {
+      R(-5, -17, 1, 3, "#ff8a00")
+      R(4, -17, 1, 3, "#ff8a00")
+      R(-4, -20, 8, 1, "#ff8a00")
+    }
+    R(-6, -4, 12, 4, "#1b2221")
+    return
+  }
+  if (a.pose === "sit") {
+    R(-3, -3, 2, 2, pants)
+    R(1, -3, 2, 2, pants)
+    R(-4, -9, 8, 6, a.shirt)
+    R(-4, -16, 8, 7, a.skin)
+    R(-4, -16, 8, 3, a.hair)
+    R(-4, -13, 1, 2, a.hair)
+    R(3, -13, 1, 2, a.hair)
+    R(-2, -12, 1, 1, "#1b1f1e")
+    R(1, -12, 1, 1, "#1b1f1e")
+    if (orch) R(-4, -17, 8, 1, "#ff8a00")
+    return
+  }
+  const f = a.path.length > 0 ? Math.floor(a.anim * 8) % 2 : 0
+  R(-3, -4, 2, f ? 3 : 4, pants)
+  R(1, -4, 2, f ? 4 : 3, pants)
+  R(-4, -10, 8, 6, a.shirt)
+  if (a.dir === "left" || a.dir === "right") R(-1, -10 + f, 2, 5, a.shirt)
+  else {
+    R(-5, -10, 1, 5, a.shirt)
+    R(4, -10, 1, 5, a.shirt)
+    R(-5, -6, 1, 1, a.skin)
+    R(4, -6, 1, 1, a.skin)
+  }
+  R(-4, -17, 8, 7, a.skin)
+  if (a.dir === "up") R(-4, -17, 8, 6, a.hair)
+  else if (a.dir === "left") {
+    R(-4, -17, 8, 3, a.hair)
+    R(1, -14, 3, 3, a.hair)
+    R(-3, -13, 1, 1, "#1b1f1e")
+  } else if (a.dir === "right") {
+    R(-4, -17, 8, 3, a.hair)
+    R(-4, -14, 3, 3, a.hair)
+    R(2, -13, 1, 1, "#1b1f1e")
+  } else {
+    R(-4, -17, 8, 3, a.hair)
+    R(-4, -14, 1, 2, a.hair)
+    R(3, -14, 1, 2, a.hair)
+    R(-2, -13, 1, 1, "#1b1f1e")
+    R(1, -13, 1, 1, "#1b1f1e")
+  }
+  if (orch) {
+    R(-5, -15, 1, 3, "#ff8a00")
+    R(4, -15, 1, 3, "#ff8a00")
+    R(-4, -18, 8, 1, "#ff8a00")
+  }
+}
+
+export function drawPortrait(cv: HTMLCanvasElement, a: { orch?: boolean; shirt: string; skin: string; hair: string }) {
+  const g = cv.getContext("2d")
+  if (!g) return
+  cv.width = 16
+  cv.height = 16
+  g.imageSmoothingEnabled = false
+  g.clearRect(0, 0, 16, 16)
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    g.fillStyle = c
+    g.fillRect(x, y, w, h)
+  }
+  R(3, 11, 10, 5, a.shirt)
+  R(4, 3, 8, 8, a.skin)
+  R(4, 2, 8, 3, a.hair)
+  R(4, 5, 1, 3, a.hair)
+  R(11, 5, 1, 3, a.hair)
+  R(6, 7, 1, 1, "#1b1f1e")
+  R(9, 7, 1, 1, "#1b1f1e")
+  R(7, 9, 2, 1, "#c46a5a")
+  if (a.orch) {
+    R(3, 4, 1, 4, "#ff8a00")
+    R(12, 4, 1, 4, "#ff8a00")
+    R(4, 1, 8, 1, "#ff8a00")
+  }
+}

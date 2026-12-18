@@ -1,0 +1,56 @@
+/*
+ * Dens-UI Pro motion: keyframes shared by Sheet, Toast, Animated Tabs, the form items, Command Palette and AI Chat.
+ * Import once after dens-ui.css:
+ *   @import "./components/dens-pro/motion-kit/motion.css";
+ * Keyframes give only one end, so an element animates from or to wherever it
+ * already is (a dragged sheet leaves from where the hand let go).
+ */
+@keyframes dens-sheet-right {
+  from { transform: translateX(calc(100% + 1rem)); }
+}
+@keyframes dens-sheet-right-out {
+  to { transform: translateX(calc(100% + 1rem)); }
+}
+@keyframes dens-sheet-left {
+  from { transform: translateX(calc(-100% - 1rem)); }
+}
+@keyframes dens-sheet-left-out {
+  to { transform: translateX(calc(-100% - 1rem)); }
+}
+@keyframes dens-sheet-up {
+  from { transform: translateY(100%); }
+}
+@keyframes dens-sheet-up-out {
+  to { transform: translateY(100%); }
+}
+@keyframes dens-slide-from-right {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes dens-slide-from-left {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes dens-caret {
+  0%, 45% { opacity: 1; }
+  50%, 95% { opacity: 0; }
+}
+@keyframes dens-shake {
+  15% { transform: translateX(-6px); }
+  35% { transform: translateX(5px); }
+  55% { transform: translateX(-3px); }
+  75% { transform: translateX(2px); }
+}
+@keyframes dens-pop {
+  from { opacity: 0; transform: scale(0.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="sheet-content"],
+  [data-slot="animated-tabs-content"],
+  [data-slot="calendar-month"],
+  [data-slot="stepper-panel"],
+  [data-slot="otp-input"],
+  [data-slot="otp-char"],
+  [data-slot="command-page"],
+  [data-slot="chat-caret"] {
+    animation: none !important;
+  }
+}

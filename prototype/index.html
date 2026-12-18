@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Denslab Harness · Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ---------- Dens-UI tokens (DESIGN.md) ---------- */
+:root{
+  --font:"Figtree",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+  --r-sm:8px;--r-md:10px;--r-lg:14px;--r-xl:18px;--r-panel:22px;--r-dialog:28px;
+  --mars:#008c8d;--orange:#ff8a00;--orange-ink:#1f1100;--mint:#c0ebd7;--mint-ink:#0a4a44;
+  --klein:#0b3289;--red:#f74835;--peri:#53589a;
+}
+[data-theme=light]{
+  --bg:#edf0ef;--surface:#f5f7f6;--panel:#ffffff;--fill:#e6ebe9;--fill2:#e1e7e5;
+  --ink:#0f1716;--muted:#566361;--line:#dbe2df;--field:#cfd8d5;--brand:#00797a;--accent:#ff8a00;
+  --rail:#0f1716;--shadow:0 1px 2px rgba(15,23,22,.06),0 8px 24px rgba(15,23,22,.06);
+}
+[data-theme=dark]{
+  --bg:#0c0b0b;--surface:#121514;--panel:#161918;--fill:#1d2221;--fill2:#232928;
+  --ink:#ecf2f0;--muted:#9aa8a5;--line:#262c2b;--field:#2f3635;--brand:#19a3a4;--accent:#ff9a1f;
+  --rail:#1b1f1e;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.mono{font-family:var(--mono)}
+.label{font:500 11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hidden{display:none!important}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Buttons / fields ---------- */
+.btn{height:40px;padding:0 18px;border-radius:999px;border:1px solid transparent;font-weight:600;display:inline-flex;align-items:center;gap:8px;justify-content:center;transition:background .15s,transform .1s}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-primary:hover{background:var(--mars)}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-accent{background:var(--accent);color:var(--orange-ink)}
+.btn-outline{background:var(--panel);border-color:var(--line)}
+.btn-outline:hover{background:var(--fill)}
+.btn-ghost{background:transparent}
+.btn-ghost:hover{background:var(--fill)}
+.btn-sm{height:32px;padding:0 12px;font-size:13px}
+.icon-btn{width:36px;height:36px;border-radius:999px;border:0;background:transparent;display:grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{background:var(--fill);color:var(--ink)}
+.icon-btn.on{color:var(--brand)}
+.field{display:grid;gap:6px}
+.field label{font-weight:600;font-size:13px}
+.input{height:42px;border-radius:var(--r-md);border:1px solid var(--field);background:var(--panel);padding:0 14px;outline:none;width:100%}
+.input:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
+.hint{font-size:12.5px;color:var(--muted)}
+.err{font-size:12.5px;color:var(--red)}
+.badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;font:500 11px/1 var(--mono);letter-spacing:.03em;background:var(--fill);color:var(--muted);white-space:nowrap}
+.badge.soft{background:var(--mint);color:var(--mint-ink)}
+.badge.hl{background:var(--accent);color:var(--orange-ink)}
+.badge.red{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.ok{background:#2fbf71}.dot.bad{background:var(--red)}.dot.work{background:var(--brand)}.dot.wait{background:var(--accent)}
+kbd{font:500 11px var(--mono);padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:var(--fill);color:var(--muted)}
+.bar{height:6px;border-radius:99px;background:var(--fill2);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px;background:var(--brand);transition:width .4s}
+.bar.warn>i{background:var(--accent)}
+.bar.crit>i{background:var(--red)}
+
+/* ---------- Setup + Login ---------- */
+.screen{min-height:100vh;display:grid;place-items:center;padding:24px}
+.wizard{width:min(760px,100%);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-dialog);box-shadow:var(--shadow);overflow:hidden}
+.wiz-head{padding:28px 32px 20px;border-bottom:1px solid var(--line)}
+.wiz-head h1{margin:6px 0 0;font-size:28px;letter-spacing:-.03em;line-height:1.15}
+.steps{display:flex;gap:6px;margin-top:20px}
+.steps i{flex:1;height:4px;border-radius:99px;background:var(--fill2)}
+.steps i.on{background:var(--brand)}
+.wiz-body{padding:28px 32px;min-height:330px}
+.wiz-body h2{margin:0 0 4px;font-size:20px;letter-spacing:-.02em}
+.wiz-body>p{margin:0 0 20px;color:var(--muted)}
+.wiz-foot{display:flex;justify-content:space-between;align-items:center;padding:18px 32px;border-top:1px solid var(--line);background:var(--surface)}
+.choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.choice{border:1.5px solid var(--line);border-radius:var(--r-xl);padding:18px;background:var(--surface);text-align:left;display:grid;gap:8px;transition:border-color .15s}
+.choice:hover{border-color:var(--field)}
+.choice.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 7%,var(--panel))}
+.choice b{font-size:16px}
+.choice .logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font:700 16px var(--mono);color:#fff}
+.opt-list{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:var(--r-lg);padding:12px 14px;background:var(--surface);text-align:left}
+.opt.on{border-color:var(--brand)}
+.opt .radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--field);flex:none}
+.opt.on .radio{border:5px solid var(--brand)}
+.check-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line);font-family:var(--mono);font-size:13px}
+.check-row .st{margin-left:auto}
+.strength{display:flex;gap:4px;margin-top:4px}.strength i{flex:1;height:4px;border-radius:9px;background:var(--fill2)}
+.summary{display:grid;grid-template-columns:150px 1fr;gap:10px 16px;font-size:14px}
+.summary dt{color:var(--muted)}.summary dd{margin:0;font-weight:600}
+.term{margin-top:20px;background:#0f1716;color:#c0ebd7;border-radius:var(--r-lg);padding:14px 16px;font:12.5px/1.7 var(--mono)}
+.term span{color:#ff9a1f}
+
+.login{width:min(980px,100%);display:grid;grid-template-columns:1.15fr 1fr;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-dialog);overflow:hidden;box-shadow:var(--shadow);min-height:540px}
+.login-art{position:relative;background:#1b1f1e;overflow:hidden}
+.login-art canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;object-fit:cover;opacity:.85}
+.login-art .cap{position:absolute;left:28px;bottom:26px;right:28px;color:#ecf2f0}
+.login-art .cap h2{margin:6px 0 0;font-size:30px;line-height:1.1;letter-spacing:-.035em}
+.login-form{padding:48px 44px;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.login-form h1{margin:0;font-size:26px;letter-spacing:-.03em}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+/* ---------- App shell ---------- */
+#app{height:100vh;display:grid;grid-template-rows:60px 1fr;overflow:hidden}
+.nav{display:flex;align-items:center;gap:14px;padding:0 16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:16px;min-width:0}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--mars);display:grid;place-items:center;image-rendering:pixelated}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--fill);margin:0 auto}
+.tab{height:34px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px}
+.tab.on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.nav-right{display:flex;align-items:center;gap:6px}
+.search-btn{height:36px;border-radius:999px;border:1px solid var(--line);background:var(--panel);display:flex;align-items:center;gap:8px;padding:0 8px 0 12px;color:var(--muted)}
+
+.body{display:grid;grid-template-columns:var(--lw,264px) minmax(0,1fr) var(--rw,360px);gap:12px;padding:0 12px 12px;min-height:0;transition:grid-template-columns .28s cubic-bezier(.3,.7,.2,1)}
+.body.l-col{--lw:68px}.body.r-col{--rw:60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-panel);min-height:0}
+.side{display:flex;flex-direction:column;overflow:hidden}
+.side-sec{padding:14px 12px 6px}
+.side-head{display:flex;align-items:center;justify-content:space-between;padding:0 8px 8px}
+.nav-item{width:100%;height:40px;border:0;background:transparent;border-radius:12px;display:flex;align-items:center;gap:12px;padding:0 10px;color:var(--muted);font-weight:600;white-space:nowrap}
+.nav-item:hover{background:var(--fill);color:var(--ink)}
+.agents{flex:1;overflow:auto;padding:0 12px}
+.agent-row{width:100%;border:0;background:transparent;border-radius:14px;display:flex;align-items:center;gap:10px;padding:8px;text-align:left}
+.agent-row:hover,.agent-row.sel{background:var(--fill)}
+.agent-row canvas{width:32px;height:32px;border-radius:10px;background:var(--fill2);image-rendering:pixelated;flex:none}
+.agent-row .meta{min-width:0;flex:1}
+.agent-row .nm{font-weight:600;display:flex;align-items:center;gap:6px}
+.agent-row .ts{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usage{margin:10px 12px 12px;padding:14px;border-radius:var(--r-xl);background:var(--surface);border:1px solid var(--line);display:grid;gap:10px}
+.usage-row{display:grid;gap:5px}
+.usage-row .top{display:flex;justify-content:space-between;font-size:12.5px}
+.usage-row .top b{font-family:var(--mono);font-weight:500}
+.ring{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;margin:0 auto;font:500 10px var(--mono)}
+.ring>span{width:30px;height:30px;border-radius:50%;background:var(--panel);display:grid;place-items:center}
+.l-col .hide-col{display:none!important}
+.l-col .nav-item{justify-content:center;padding:0}
+.l-col .agent-row{justify-content:center;padding:6px}
+.l-col .side-head{justify-content:center}
+.l-col .usage{padding:10px 4px;margin:8px}
+.col-only{display:none!important}
+.l-col .col-only{display:grid!important}
+
+.center{position:relative;display:flex;flex-direction:column;overflow:hidden}
+.center-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.center-head h3{margin:0;font-size:15px;letter-spacing:-.01em}
+.view{flex:1;position:relative;min-height:0}
+.office-wrap{position:absolute;inset:0;display:grid;place-items:center;background:
+  radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--muted) 25%,transparent) 1px,transparent 0) 0 0/18px 18px,var(--surface)}
+.office-stage{position:relative}
+#office{display:block;image-rendering:pixelated;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.35);cursor:default}
+.labels{position:absolute;inset:0;pointer-events:none}
+.ag-label{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap;transition:opacity .2s}
+.ag-label .tag{display:flex;align-items:center;gap:5px;padding:2px 7px;border-radius:7px;background:rgba(15,23,22,.82);color:#ecf2f0;font:500 10.5px/1.3 var(--mono);backdrop-filter:blur(4px)}
+.ag-label .tag .st{font-weight:700}
+.ag-label .pb{width:44px;height:4px;border-radius:9px;background:rgba(15,23,22,.6);overflow:hidden}
+.ag-label .pb i{display:block;height:100%;background:#19a3a4}
+.ag-label .bub{max-width:220px;overflow:hidden;text-overflow:ellipsis;padding:5px 9px;border-radius:10px;background:#fff;color:#0f1716;font:600 11.5px/1.3 var(--font);box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.ag-label .warn{width:16px;height:16px;border-radius:50%;background:#ff8a00;color:#1f1100;font:700 11px/16px var(--mono);text-align:center;animation:bob .7s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-3px)}}
+.office-hud{position:absolute;left:14px;top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.hud-chip{display:flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);font-size:12.5px;font-weight:600;backdrop-filter:blur(6px)}
+.agent-card{position:absolute;left:14px;bottom:14px;width:300px;padding:16px;border-radius:var(--r-xl);background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);display:grid;gap:10px}
+.agent-card .hd{display:flex;gap:10px;align-items:center}
+.agent-card canvas{width:44px;height:44px;border-radius:12px;background:var(--fill2);image-rendering:pixelated}
+.statusbar{display:flex;gap:16px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);font:500 11.5px var(--mono);color:var(--muted)}
+.statusbar span{display:flex;align-items:center;gap:6px}
+iframe.panel{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--panel)}
+.fallback{position:absolute;inset:0;display:grid;place-items:center;padding:24px}
+.fallback .box{max-width:520px;text-align:center;display:grid;gap:12px;justify-items:center}
+.fallback .box h3{margin:0;font-size:22px;letter-spacing:-.02em}
+.fallback .term{text-align:left;width:100%}
+
+/* right */
+.right{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:hidden}
+.r-card{display:flex;flex-direction:column;overflow:hidden}
+.todo-card{flex:0 0 40%}
+.chat-card{flex:1}
+.r-head{display:flex;align-items:center;gap:8px;padding:12px 14px 10px}
+.r-head h4{margin:0;font-size:14.5px;flex:1}
+.seg{display:flex;gap:2px;padding:3px;background:var(--fill);border-radius:999px;margin:0 14px 8px}
+.seg button{flex:1;height:26px;border:0;border-radius:999px;background:transparent;font-size:12px;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--panel);color:var(--ink)}
+.todos{overflow:auto;padding:0 10px 10px;display:grid;gap:4px;align-content:start}
+.todo{display:grid;grid-template-columns:20px 1fr;gap:10px;padding:9px 8px;border-radius:12px;cursor:pointer}
+.todo:hover{background:var(--fill)}
+.todo .ck{width:18px;height:18px;border-radius:6px;border:1.5px solid var(--field);display:grid;place-items:center;margin-top:1px}
+.todo.done .ck{background:var(--brand);border-color:var(--brand);color:#fff}
+.todo.done .tt{color:var(--muted);text-decoration:line-through}
+.todo.running .ck{border-color:var(--brand);border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite}
+.todo.needs_confirm .ck{border-color:var(--accent);background:var(--accent);color:var(--orange-ink);font:700 11px var(--mono)}
+.todo.failed .ck{border-color:var(--red);color:var(--red)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.todo .tt{font-weight:600;font-size:13px;line-height:1.35}
+.todo .sub{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:11.5px;color:var(--muted)}
+.todo .bar{flex:1}
+.chat{flex:1;overflow:auto;padding:4px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.5;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:5px}
+.msg.orch{align-self:flex-start;background:var(--fill);border-bottom-left-radius:5px}
+.msg.sys{align-self:center;background:transparent;color:var(--muted);font:500 11.5px var(--mono);padding:2px}
+.msg .who{font:500 10.5px var(--mono);color:var(--muted);margin-bottom:3px;letter-spacing:.04em}
+.msg.confirm{border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.msg .acts{display:flex;gap:6px;margin-top:8px}
+.typing i{display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{50%{opacity:.25}}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:0 14px 8px;scrollbar-width:none}
+.chip{flex:none;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:12px;font-weight:600;color:var(--muted)}
+.chip:hover{color:var(--ink);border-color:var(--field)}
+.composer{margin:0 12px 12px;border:1px solid var(--field);border-radius:var(--r-xl);background:var(--surface);padding:8px}
+.composer textarea{width:100%;border:0;background:transparent;resize:none;outline:none;min-height:42px;max-height:120px;padding:4px 6px;font-size:13.5px}
+.composer .row{display:flex;align-items:center;gap:6px}
+.r-rail{display:none;flex-direction:column;align-items:center;gap:8px;padding:12px 0}
+.r-col .right>.r-card{display:none}
+.r-col .r-rail{display:flex}
+.cnt{position:relative}
+.cnt b{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;border-radius:9px;background:var(--accent);color:var(--orange-ink);font:700 10px/16px var(--mono);padding:0 4px}
+
+/* dialog */
+dialog{border:0;padding:0;background:transparent;color:var(--ink);max-width:none;max-height:none}
+dialog::backdrop{background:rgba(5,8,8,.55);backdrop-filter:blur(2px)}
+.dlg{width:min(880px,94vw);height:min(600px,88vh);display:grid;grid-template-columns:200px 1fr;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-dialog);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.dlg-nav{background:var(--surface);border-right:1px solid var(--line);padding:18px 10px;display:grid;gap:4px;align-content:start}
+.dlg-nav .nav-item.on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.dlg-main{display:flex;flex-direction:column;min-width:0}
+.dlg-main header{display:flex;align-items:center;padding:18px 22px;border-bottom:1px solid var(--line)}
+.dlg-main header h3{margin:0;flex:1;font-size:18px;letter-spacing:-.02em}
+.dlg-body{flex:1;overflow:auto;padding:22px;display:grid;gap:18px;align-content:start}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th{text-align:left;font:500 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:8px;border-bottom:1px solid var(--line)}
+table.t td{padding:10px 8px;border-bottom:1px solid var(--line)}
+.mcp{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface)}
+.switch{width:38px;height:22px;border-radius:99px;background:var(--fill2);border:0;position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:var(--brand)}.switch.on::after{left:19px}
+.palette{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-xl);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.palette input{width:100%;height:52px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:0 18px;font-size:15px;outline:none}
+.pal-list{max-height:340px;overflow:auto;padding:6px}
+.pal-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer}
+.pal-item.on{background:var(--fill)}
+.pal-item kbd{margin-left:auto}
+.toast{position:fixed;right:20px;bottom:20px;z-index:50;display:grid;gap:8px}
+.toast>div{padding:12px 16px;border-radius:14px;background:var(--rail);color:#ecf2f0;font-size:13px;box-shadow:var(--shadow);animation:tin .25s}
+@keyframes tin{from{transform:translateY(8px);opacity:0}}
+.sleep-ov{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(5,8,20,.72);backdrop-filter:blur(2px);color:#ecf2f0;text-align:center}
+.sleep-ov .box{display:grid;gap:10px;justify-items:center;max-width:380px;padding:20px}
+.sleep-ov h3{margin:0;font-size:22px;letter-spacing:-.02em}
+.sleep-ov .moon{width:44px;height:44px;border-radius:50%;box-shadow:inset -12px -4px 0 0 #ebe3a5;transform:rotate(-20deg)}
+.srv{border:1px solid var(--line);border-radius:var(--r-xl);background:var(--surface);padding:16px;display:grid;gap:12px}
+.srv-head{display:flex;align-items:center;gap:10px}
+.srv-head b{flex:1}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:13px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-family:var(--mono);font-size:12.5px}
+.log{background:#0f1716;color:#c0ebd7;border-radius:var(--r-lg);padding:12px 14px;font:12px/1.7 var(--mono);max-height:180px;overflow:auto;white-space:pre-wrap}
+.log .t{color:#566361}.log .w{color:#ff9a1f}
+.pair{font:600 22px/1 var(--mono);letter-spacing:.12em;color:var(--accent)}
+.proto-tag{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:60;font:500 10.5px var(--mono);color:var(--muted);opacity:.7;pointer-events:none}
+</style>
+</head>
+<body>
+
+<!-- ============ SETUP WIZARD ============ -->
+<section id="setup" class="screen hidden">
+  <div class="wizard">
+    <div class="wiz-head">
+      <div class="label">Denslab Harness · Instalasi</div>
+      <h1 id="wiz-title">Siapkan harness kamu</h1>
+      <div class="steps" id="wiz-steps"></div>
+    </div>
+    <div class="wiz-body" id="wiz-body"></div>
+    <div class="wiz-foot">
+      <button class="btn btn-ghost" id="wiz-back">Kembali</button>
+      <span class="hint mono" id="wiz-count"></span>
+      <button class="btn btn-primary" id="wiz-next">Lanjut</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="screen hidden">
+  <div class="login">
+    <div class="login-art">
+      <canvas id="login-canvas" width="480" height="288"></canvas>
+      <div class="cap">
+        <div class="label" style="color:#9aa8a5">Denslab Harness</div>
+        <h2>Tim agent kamu<br>sudah di kantor.</h2>
+      </div>
+    </div>
+    <form class="login-form" id="login-form" autocomplete="off">
+      <div>
+        <div class="label">Panel terkunci</div>
+        <h1>Masuk ke harness</h1>
+      </div>
+      <div class="field">
+        <label for="login-pw">Password panel</label>
+        <input class="input" id="login-pw" type="password" placeholder="Password yang dibuat saat instalasi" autofocus>
+        <div class="err hidden" id="login-err"></div>
+      </div>
+      <button class="btn btn-primary" id="login-btn" type="submit">Masuk</button>
+      <div class="hint">Lupa password? Jalankan <span class="mono">npm run setup -- --reset-password</span> di folder harness.</div>
+      <div class="hint" id="login-provider"></div>
+    </form>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="app" class="hidden">
+  <header class="nav">
+    <div class="brand">
+      <div class="brand-mark"><canvas id="brand-mark" width="12" height="12" style="width:20px;height:20px;image-rendering:pixelated"></canvas></div>
+      <span>Denslab Harness</span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-view="office"><svg class="i"><use href="#i-office"/></svg>Office</button>
+      <button class="tab" data-view="rin"><span class="dot" id="dot-rin"></span>Rin Studio</button>
+      <button class="tab" data-view="desk"><span class="dot" id="dot-desk"></span>Trading Desk</button>
+    </nav>
+    <div class="nav-right">
+      <button class="search-btn" id="open-pal"><svg class="i"><use href="#i-search"/></svg><span style="font-size:13px">Cari perintah</span><kbd>⌘K</kbd></button>
+      <span class="badge" id="mode-badge" title="Mode jalan">launchd</span>
+      <span class="badge soft" id="prov-badge">Claude · Opus</span>
+      <button class="icon-btn" id="theme-btn" title="Ganti tema"><svg class="i"><use href="#i-moon"/></svg></button>
+      <button class="icon-btn" id="lock-btn" title="Kunci panel"><svg class="i"><use href="#i-lock"/></svg></button>
+    </div>
+  </header>
+
+  <main class="body" id="body">
+    <!-- LEFT -->
+    <aside class="card side" id="left">
+      <div class="side-sec">
+        <div class="side-head">
+          <span class="label hide-col">Panel</span>
+          <button class="icon-btn" id="toggle-left" title="Lipat sidebar (⌘B)"><svg class="i"><use href="#i-panel-l"/></svg></button>
+        </div>
+        <button class="nav-item" data-dlg="settings" title="Settings"><svg class="i"><use href="#i-settings"/></svg><span class="hide-col">Settings</span></button>
+        <button class="nav-item" data-dlg="agents" title="Agents"><svg class="i"><use href="#i-users"/></svg><span class="hide-col">Kelola agent</span></button>
+        <button class="nav-item" data-dlg="skills" title="Skills & MCP"><svg class="i"><use href="#i-puzzle"/></svg><span class="hide-col">Skills &amp; MCP</span></button>
+        <button class="nav-item" data-dlg="runs" title="Runs & Logs"><svg class="i"><use href="#i-list"/></svg><span class="hide-col">Runs &amp; logs</span></button>
+        <button class="nav-item" data-dlg="server" title="Server"><svg class="i"><use href="#i-server"/></svg><span class="hide-col">Server</span></button>
+      </div>
+      <div class="side-head" style="padding:10px 20px 6px">
+        <span class="label hide-col" id="agent-count">Agents</span>
+        <button class="icon-btn" id="add-agent" title="Agent baru"><svg class="i"><use href="#i-plus"/></svg></button>
+      </div>
+      <div class="agents" id="agent-list"></div>
+      <div class="usage" id="usage"></div>
+    </aside>
+
+    <!-- CENTER -->
+    <section class="card center">
+      <div class="center-head">
+        <h3 id="view-title">Kantor agent</h3>
+        <span class="badge" id="view-sub">—</span>
+        <div style="margin-left:auto;display:flex;gap:4px" id="office-tools">
+          <button class="btn btn-ghost btn-sm" id="daynight" title="Siang / malam">Auto</button>
+          <button class="icon-btn" id="focus-btn" title="Fokus: lipat kedua sidebar (⌘.)"><svg class="i"><use href="#i-expand"/></svg></button>
+        </div>
+      </div>
+      <div class="view" id="view-office">
+        <div class="office-wrap" id="office-wrap">
+          <div class="office-stage" id="office-stage">
+            <canvas id="office" width="480" height="288"></canvas>
+            <div class="labels" id="labels"></div>
+          </div>
+        </div>
+        <div class="office-hud" id="hud"></div>
+        <div class="agent-card hidden" id="agent-card"></div>
+        <div class="sleep-ov hidden" id="sleep-ov"><div class="box"><div class="moon"></div><h3 id="sleep-title">Mac sedang tidur</h3><p class="hint" id="sleep-text" style="color:#9aa8a5;margin:0"></p><button class="btn btn-primary btn-sm" data-wake>Bangunkan Mac</button></div></div>
+      </div>
+      <div class="view hidden" id="view-rin"></div>
+      <div class="view hidden" id="view-desk"></div>
+      <div class="statusbar" id="statusbar"></div>
+    </section>
+
+    <!-- RIGHT -->
+    <aside class="right" id="right">
+      <div class="card r-card todo-card">
+        <div class="r-head">
+          <svg class="i" style="color:var(--brand)"><use href="#i-check"/></svg>
+          <h4>Todo</h4>
+          <span class="badge" id="todo-count">0</span>
+          <button class="icon-btn" id="toggle-right" title="Lipat sidebar (⌘J)"><svg class="i"><use href="#i-panel-r"/></svg></button>
+        </div>
+        <div class="seg" id="todo-seg">
+          <button class="on" data-f="all">Semua</button><button data-f="active">Berjalan</button><button data-f="done">Selesai</button>
+        </div>
+        <div class="todos" id="todos"></div>
+      </div>
+      <div class="card r-card chat-card">
+        <div class="r-head">
+          <svg class="i" style="color:var(--accent)"><use href="#i-chat"/></svg>
+          <h4 id="chat-title">Chat orchestrator</h4>
+          <span class="badge" id="chat-model">opus</span>
+        </div>
+        <div class="chat" id="chat"></div>
+        <div class="chips" id="chips"></div>
+        <form class="composer" id="composer">
+          <textarea id="chat-in" rows="2" placeholder="Perintah untuk tim… pakai @nama untuk satu agent"></textarea>
+          <div class="row">
+            <button type="button" class="icon-btn" title="Lampiran"><svg class="i"><use href="#i-clip"/></svg></button>
+            <span class="hint mono" style="font-size:11px">Enter kirim · Shift+Enter baris baru</span>
+            <button class="btn btn-primary btn-sm" style="margin-left:auto" type="submit"><svg class="i" style="width:16px;height:16px"><use href="#i-send"/></svg>Kirim</button>
+          </div>
+        </form>
+      </div>
+      <div class="card r-rail" id="r-rail">
+        <button class="icon-btn" id="expand-right" title="Buka sidebar (⌘J)"><svg class="i"><use href="#i-panel-r"/></svg></button>
+        <button class="icon-btn cnt" data-open-right title="Todo"><svg class="i"><use href="#i-check"/></svg><b id="rail-todo">0</b></button>
+        <button class="icon-btn cnt" data-open-right title="Chat"><svg class="i"><use href="#i-chat"/></svg><b id="rail-wait" class="hidden">!</b></button>
+      </div>
+    </aside>
+  </main>
+</section>
+
+<!-- dialogs -->
+<dialog id="dlg">
+  <div class="dlg">
+    <nav class="dlg-nav" id="dlg-nav">
+      <div class="label" style="padding:4px 10px 10px">Panel</div>
+      <button class="nav-item" data-tab="settings"><svg class="i"><use href="#i-settings"/></svg>Settings</button>
+      <button class="nav-item" data-tab="agents"><svg class="i"><use href="#i-users"/></svg>Agents</button>
+      <button class="nav-item" data-tab="skills"><svg class="i"><use href="#i-puzzle"/></svg>Skills &amp; MCP</button>
+      <button class="nav-item" data-tab="runs"><svg class="i"><use href="#i-list"/></svg>Runs &amp; logs</button>
+      <button class="nav-item" data-tab="server"><svg class="i"><use href="#i-server"/></svg>Server</button>
+    </nav>
+    <div class="dlg-main">
+      <header><h3 id="dlg-title">Settings</h3><button class="icon-btn" id="dlg-close"><svg class="i"><use href="#i-x"/></svg></button></header>
+      <div class="dlg-body" id="dlg-body"></div>
+    </div>
+  </div>
+</dialog>
+<dialog id="pal"><div class="palette"><input id="pal-in" placeholder="Ketik perintah…"><div class="pal-list" id="pal-list"></div></div></dialog>
+<div class="toast" id="toast"></div>
+<div class="proto-tag">PROTOTYPE · data simulasi · tidak memanggil Claude/ChatGPT</div>
+
+<!-- icons -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-office" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 14h3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14a6 6 0 0 1 3 6"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-panel-l" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-panel-r" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+</svg>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<span class="mono">$1</span>').replace(/\n/g,'<br>');
+const LS = (() => { const mem = {}; try { const k='__t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return localStorage; } catch { return { getItem:k => k in mem ? mem[k] : null, setItem:(k,v) => { mem[k] = String(v); }, removeItem:k => { delete mem[k]; } }; } })();
+const SS = (() => { const mem = {}; try { sessionStorage.getItem('x'); return sessionStorage; } catch { return { getItem:k => k in mem ? mem[k] : null, setItem:(k,v) => { mem[k] = String(v); }, removeItem:k => { delete mem[k]; }, clear:() => Object.keys(mem).forEach(k => delete mem[k]) }; } })();
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* ================= CONFIG / AUTH ================= */
+const PROVIDERS = {
+  claude: { label:'Claude', cli:'Claude Code CLI', color:'#d97757', letter:'C',
+    models:[{id:'opus',name:'Opus',d:'Paling kuat untuk orchestrator & kode'},{id:'sonnet',name:'Sonnet',d:'Seimbang, hemat limit'},{id:'haiku',name:'Haiku',d:'Cepat untuk tugas ringan'}] },
+  codex:  { label:'ChatGPT', cli:'Codex CLI', color:'#10a37f', letter:'G',
+    models:[{id:'gpt-6.2-sol',name:'GPT-6.2 Sol',d:'Paling kuat'},{id:'gpt-6.2-astra',name:'GPT-6.2 Astra',d:'Seimbang'},{id:'gpt-6-luna',name:'GPT-6 Luna',d:'Cepat & hemat'}] },
+};
+const MODES = {
+  mac:    { label:'Mac', sub:'launchd', d:'LaunchAgent: jalan saat login, hidup lagi bila crash, menahan Mac tetap bangun selama ada tugas.', unit:'id.denslab.harness', cmd:'scripts/service.sh install' },
+  vps:    { label:'VPS', sub:'systemd', d:'Jalan 24 jam di server. Rin Studio dan Desk tetap di Mac, dijangkau lewat harness-node.', unit:'denslab-harness.service', cmd:'sudo scripts/service.sh install' },
+  manual: { label:'Manual', sub:'npm start', d:'Untuk coba-coba. Mati saat terminal ditutup atau Mac tidur.', unit:'npm start', cmd:'npm start' },
+};
+const store = {
+  get(){ try { return JSON.parse(LS.getItem('dh.config')); } catch { return null; } },
+  set(c){ LS.setItem('dh.config', JSON.stringify(c)); },
+};
+let cfg = store.get();
+if (cfg) { cfg.mode ||= 'mac'; if (cfg.keepAwake === undefined) cfg.keepAwake = true; cfg.tailnet ||= 'denslab-vps.tailnet.ts.net'; cfg.role ||= 'primary'; cfg.node ||= { paired:false }; }
+async function hashPw(pw, salt){
+  if (window.crypto && crypto.subtle) {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pw));
+    return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+  let h = 5381; for (const c of salt + pw) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return 'x' + h.toString(16);
+}
+function show(id){ ['setup','login','app'].forEach(s => $('#'+s).classList.toggle('hidden', s !== id)); }
+
+/* ================= THEME ================= */
+function setTheme(t){
+  document.documentElement.dataset.theme = t; LS.setItem('dh.theme', t);
+  $('#theme-btn use').setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon');
+}
+setTheme(LS.getItem('dh.theme') || 'dark');
+$('#theme-btn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+/* ================= SETUP WIZARD ================= */
+const wiz = { step:0, provider:'claude', model:'opus', pw:'', pw2:'', rin:'http://127.0.0.1:3000', desk:'http://127.0.0.1:4818/desk', orch:'Dens', parallel:3, checked:false, mode:'mac', keepAwake:true, tailnet:'denslab-vps.tailnet.ts.net' };
+const STEPS = ['Cek sistem','Provider AI','Model default','Password panel','Hubungkan panel','Mode jalan','Ringkasan'];
+function renderWiz(){
+  $('#wiz-steps').innerHTML = STEPS.map((_,i) => `<i class="${i <= wiz.step ? 'on':''}"></i>`).join('');
+  $('#wiz-count').textContent = `Langkah ${wiz.step+1} dari ${STEPS.length} · ${STEPS[wiz.step]}`;
+  $('#wiz-back').style.visibility = wiz.step ? 'visible' : 'hidden';
+  const b = $('#wiz-body'), P = PROVIDERS[wiz.provider];
+  let next = true;
+  if (wiz.step === 0) {
+    const rows = [['Node.js 22.11','node --version'],['Claude Code CLI','claude --version'],['Codex CLI','codex --version'],['Port 4900 bebas','127.0.0.1:4900'],['SQLite (node:sqlite)','data/harness.db']];
+    b.innerHTML = `<h2>Cek sistem</h2><p>Harness berjalan lokal di Mac kamu, hanya di 127.0.0.1.</p>` +
+      rows.map((r,i) => `<div class="check-row"><span class="dot" id="ck${i}"></span>${r[0]}<span class="hint">${r[1]}</span><span class="st" id="cks${i}">…</span></div>`).join('');
+    next = wiz.checked;
+    if (!wiz.checked) rows.forEach((_,i) => setTimeout(() => {
+      $('#ck'+i)?.classList.add('ok'); const s = $('#cks'+i); if (s) s.innerHTML = '<span style="color:#2fbf71">siap</span>';
+      if (i === rows.length-1) { wiz.checked = true; $('#wiz-next').disabled = false; }
+    }, 260*(i+1)));
+  }
+  if (wiz.step === 1) {
+    b.innerHTML = `<h2>Pilih otak tim agent</h2><p>Satu provider untuk semua agent, agar sisa limit mudah dibaca. Bisa diganti nanti di Settings.</p>
+    <div class="choice-grid">${Object.entries(PROVIDERS).map(([k,p]) => `
+      <button class="choice ${wiz.provider===k?'on':''}" data-prov="${k}">
+        <span class="logo" style="background:${p.color}">${p.letter}</span>
+        <b>${p.label}</b>
+        <span class="hint">Lewat <b>${p.cli}</b> memakai akun ${p.label} kamu (atau API key). Tidak ada key yang disimpan oleh harness.</span>
+        <span class="badge">${p.models.map(m=>m.name).join(' · ')}</span>
+      </button>`).join('')}</div>`;
+    b.querySelectorAll('[data-prov]').forEach(el => el.onclick = () => { wiz.provider = el.dataset.prov; wiz.model = PROVIDERS[wiz.provider].models[0].id; renderWiz(); });
+  }
+  if (wiz.step === 2) {
+    b.innerHTML = `<h2>Model default ${P.label}</h2><p>Dipakai orchestrator dan agent baru. Tiap agent bisa punya model sendiri.</p>
+    <div class="opt-list">${P.models.map(m => `<button class="opt ${wiz.model===m.id?'on':''}" data-m="${m.id}"><span class="radio"></span><span><b>${m.name}</b><br><span class="hint">${m.d}</span></span><span class="badge" style="margin-left:auto">${m.id}</span></button>`).join('')}</div>`;
+    b.querySelectorAll('[data-m]').forEach(el => el.onclick = () => { wiz.model = el.dataset.m; renderWiz(); });
+  }
+  if (wiz.step === 3) {
+    const s = strength(wiz.pw);
+    b.innerHTML = `<h2>Buat password panel</h2><p>Diminta setiap membuka dashboard. Disimpan sebagai hash, tidak pernah dikirim ke agent.</p>
+    <div style="display:grid;gap:16px;max-width:420px">
+      <div class="field"><label>Password</label><input class="input" id="w-pw" type="password" value="${esc(wiz.pw)}" placeholder="Minimal 10 karakter">
+        <div class="strength">${[0,1,2,3].map(i => `<i style="background:${i < s ? ['#f74835','#ff8a00','#19a3a4','#2fbf71'][s-1] : ''}"></i>`).join('')}</div></div>
+      <div class="field"><label>Ulangi password</label><input class="input" id="w-pw2" type="password" value="${esc(wiz.pw2)}"></div>
+      <div class="${pwOk() ? 'hint' : 'err'}" id="w-pwmsg">${pwMsg()}</div>
+    </div>`;
+    const upd = () => { wiz.pw = $('#w-pw').value; wiz.pw2 = $('#w-pw2').value; const s = strength(wiz.pw);
+      b.querySelectorAll('.strength i').forEach((el,i) => el.style.background = i < s ? ['#f74835','#ff8a00','#19a3a4','#2fbf71'][s-1] : '');
+      $('#w-pwmsg').className = pwOk() ? 'hint' : 'err'; $('#w-pwmsg').textContent = pwMsg(); $('#wiz-next').disabled = !pwOk(); };
+    $('#w-pw').oninput = upd; $('#w-pw2').oninput = upd;
+    next = pwOk();
+  }
+  if (wiz.step === 4) {
+    b.innerHTML = `<h2>Hubungkan panel</h2><p>Dibuka di panel tengah. Keduanya juga loopback, jadi tetap lokal.</p>
+    <div style="display:grid;gap:14px">
+      <div class="grid2">
+        <div class="field"><label>Rin Studio</label><input class="input mono" id="w-rin" value="${esc(wiz.rin)}"></div>
+        <div class="field"><label>Trading Desk</label><input class="input mono" id="w-desk" value="${esc(wiz.desk)}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Nama orchestrator</label><input class="input" id="w-orch" value="${esc(wiz.orch)}"></div>
+        <div class="field"><label>Agent paralel maks: <span id="w-parv">${wiz.parallel}</span></label><input type="range" min="1" max="5" value="${wiz.parallel}" id="w-par" style="accent-color:var(--brand);margin-top:12px"></div>
+      </div>
+      <div class="hint">Agent bawaan: <b>${esc(wiz.orch)}</b> (orchestrator), <b>Kode</b>, <b>Riset</b>, <b>Rin</b> (Rin Studio), <b>Trader</b> (Trading Desk).</div>
+    </div>`;
+    $('#w-rin').oninput = e => wiz.rin = e.target.value; $('#w-desk').oninput = e => wiz.desk = e.target.value;
+    $('#w-orch').oninput = e => wiz.orch = e.target.value || 'Dens';
+    $('#w-par').oninput = e => { wiz.parallel = +e.target.value; $('#w-parv').textContent = wiz.parallel; };
+  }
+  if (wiz.step === 5) {
+    b.innerHTML = `<h2>Mode jalan</h2><p>Di mana harness hidup. Bisa dipindah nanti lewat Settings → Server (data ikut lewat export/import).</p>
+    <div class="choice-grid" style="grid-template-columns:repeat(3,1fr)">${Object.entries(MODES).map(([k,m]) => `
+      <button class="choice ${wiz.mode===k?'on':''}" data-mode="${k}"><b>${m.label}</b><span class="badge">${m.sub}</span><span class="hint">${m.d}</span></button>`).join('')}</div>
+    <div style="margin-top:18px">${wiz.mode === 'mac' ? `
+      <label style="display:flex;gap:12px;align-items:center"><button type="button" class="switch ${wiz.keepAwake?'on':''}" id="w-awake"></button><span><b>Tahan Mac tetap bangun selama ada tugas</b><br><span class="hint">caffeinate aktif hanya saat agent bekerja. Layar tetap boleh mati. Lid ditutup = tetap tidur.</span></span></label>`
+    : wiz.mode === 'vps' ? `
+      <div class="grid2"><div class="field"><label>Alamat Tailscale</label><input class="input mono" id="w-tail" value="${esc(wiz.tailnet)}"></div>
+      <div class="hint" style="align-self:end">Harness tetap 127.0.0.1 di VPS, dibuka lewat <span class="mono">tailscale serve</span>. Setelah instalasi, pasangkan Mac di Settings → Server.</div></div>`
+    : `<div class="hint" style="color:var(--accent)">Mode manual tidak dijaga launchd/systemd: server berhenti saat terminal ditutup, app Claude ditutup, atau Mac tidur.</div>`}</div>`;
+    b.querySelectorAll('[data-mode]').forEach(el => el.onclick = () => { wiz.mode = el.dataset.mode; renderWiz(); });
+    $('#w-awake') && ($('#w-awake').onclick = () => { wiz.keepAwake = !wiz.keepAwake; renderWiz(); });
+    $('#w-tail') && ($('#w-tail').oninput = e => wiz.tailnet = e.target.value);
+  }
+  if (wiz.step === 6) {
+    const M = MODES[wiz.mode];
+    b.innerHTML = `<h2>Siap dipakai</h2><p>Periksa sekali lagi. Semua bisa diubah di Settings.</p>
+    <dl class="summary">
+      <dt>Provider</dt><dd>${P.label} lewat ${P.cli}</dd>
+      <dt>Model default</dt><dd class="mono">${wiz.model}</dd>
+      <dt>Password</dt><dd>${'•'.repeat(Math.min(wiz.pw.length, 14))}</dd>
+      <dt>Rin Studio</dt><dd class="mono">${esc(wiz.rin)}</dd>
+      <dt>Trading Desk</dt><dd class="mono">${esc(wiz.desk)}</dd>
+      <dt>Orchestrator</dt><dd>${esc(wiz.orch)} · maks ${wiz.parallel} agent paralel</dd>
+      <dt>Mode jalan</dt><dd>${M.label} · ${M.sub}${wiz.mode === 'mac' ? (wiz.keepAwake ? ' · tahan tidur saat ada tugas' : '') : wiz.mode === 'vps' ? ' · ' + esc(wiz.tailnet) : ''}</dd>
+    </dl>
+    <div class="term"><span>$</span> npm run setup  <span style="color:#9aa8a5"># versi asli: wizard ini juga ada di terminal</span><br>✓ .env ditulis (izin 600)<br>✓ data/harness.db dibuat<br>${wiz.mode === 'manual' ? '<span>$</span> npm start' : `<span>$</span> ${M.cmd}<br>✓ ${M.unit} terpasang · ${wiz.mode === 'mac' ? 'launchctl bootstrap gui/501' : 'systemctl enable --now'}`}<br>→ Harness: ${wiz.mode === 'vps' ? 'https://' + esc(wiz.tailnet) : 'http://127.0.0.1:4900'}</div>`;
+  }
+  $('#wiz-next').textContent = wiz.step === STEPS.length-1 ? 'Selesai & buka panel' : 'Lanjut';
+  $('#wiz-next').disabled = !next;
+}
+function strength(p){ let s = 0; if (p.length >= 10) s++; if (/[A-Z]/.test(p) && /[a-z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^A-Za-z0-9]/.test(p) || p.length >= 16) s++; return p ? Math.max(1,s) : 0; }
+function pwOk(){ return wiz.pw.length >= 10 && wiz.pw === wiz.pw2; }
+function pwMsg(){ if (wiz.pw.length < 10) return `Minimal 10 karakter (${wiz.pw.length}/10).`; if (wiz.pw !== wiz.pw2) return 'Kedua password belum sama.'; return 'Password cocok.'; }
+$('#wiz-back').onclick = () => { if (wiz.step) { wiz.step--; renderWiz(); } };
+$('#wiz-next').onclick = async () => {
+  if (wiz.step < STEPS.length-1) { wiz.step++; renderWiz(); return; }
+  const salt = Math.random().toString(36).slice(2, 12);
+  cfg = { provider:wiz.provider, model:wiz.model, salt, passHash: await hashPw(wiz.pw, salt),
+          panels:{ rin:wiz.rin, desk:wiz.desk }, orch:wiz.orch, parallel:wiz.parallel, autolock:30,
+          mode:wiz.mode, keepAwake:wiz.keepAwake, tailnet:wiz.tailnet, role:'primary', node:{ paired: wiz.mode === 'vps' } };
+  store.set(cfg); wiz.pw = wiz.pw2 = '';
+  toast('Instalasi selesai. Masuk dengan password yang baru dibuat.');
+  gotoLogin();
+};
+
+/* ================= LOGIN ================= */
+let fails = 0, lockUntil = 0;
+function gotoLogin(){
+  show('login'); $('#login-pw').value = ''; setTimeout(() => $('#login-pw').focus(), 50);
+  $('#login-provider').innerHTML = `Provider: <b>${PROVIDERS[cfg.provider].label}</b> · model <span class="mono">${cfg.model}</span>`;
+  drawLoginArt();
+}
+$('#login-form').onsubmit = async e => {
+  e.preventDefault();
+  const err = $('#login-err');
+  if (Date.now() < lockUntil) return;
+  const ok = (await hashPw($('#login-pw').value, cfg.salt)) === cfg.passHash;
+  if (ok) { fails = 0; SS.setItem('dh.auth','1'); startApp(); return; }
+  fails++; err.classList.remove('hidden');
+  $('.login-form').classList.remove('shake'); void $('.login-form').offsetWidth; $('.login-form').classList.add('shake');
+  if (fails >= 5) {
+    lockUntil = Date.now() + 30000; fails = 0; $('#login-btn').disabled = true;
+    const t = setInterval(() => { const s = Math.ceil((lockUntil - Date.now())/1000);
+      if (s <= 0) { clearInterval(t); $('#login-btn').disabled = false; err.textContent = 'Silakan coba lagi.'; } else err.textContent = `Terlalu banyak percobaan. Tunggu ${s} detik.`; }, 250);
+  } else err.textContent = `Password salah. Sisa ${5 - fails} percobaan sebelum dikunci 30 detik.`;
+};
+$('#lock-btn').onclick = lock;
+function lock(){ SS.removeItem('dh.auth'); gotoLogin(); }
+
+/* ================= OFFICE MAP ================= */
+const T = 16, COLS = 30, ROWS = 18, W = COLS*T, H = ROWS*T;
+const grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
+const block = (x,y,w=1,h=1) => { for (let j=y;j<y+h;j++) for (let i=x;i<x+w;i++) if (grid[j] && i>=0 && i<COLS) grid[j][i] = 1; };
+block(0,0,COLS,2); block(0,0,1,ROWS); block(COLS-1,0,1,ROWS); block(0,ROWS-1,COLS,1);
+block(9,2,1,7); block(1,8,4,1); block(7,8,3,1);                 // partisi kantor orchestrator, pintu di x=5..6
+const DESKS = [
+  {id:'orch', x:3, y:4, w:3, kind:'boss'},
+  {id:'ws1', x:12, y:4, w:2, kind:'code'}, {id:'ws2', x:15, y:4, w:2, kind:'code'},
+  {id:'ws3', x:18, y:4, w:2, kind:'art'},  {id:'ws4', x:21, y:4, w:2, kind:'trade'},
+  {id:'ws5', x:12, y:8, w:2, kind:'code'}, {id:'ws6', x:15, y:8, w:2, kind:'code'},
+  {id:'ws7', x:18, y:8, w:2, kind:'code'}, {id:'ws8', x:21, y:8, w:2, kind:'code'},
+];
+DESKS.forEach(d => { block(d.x, d.y, d.w, 1); d.seatTile = [d.x + (d.w > 2 ? 1 : 0), d.y + 1]; d.seat = [d.x*T + d.w*T/2, (d.y+1)*T + 11]; });
+block(1,2,2,1); block(25,4,3,3); block(1,11,5,1); block(4,13,3,1); block(27,12,2,2); block(24,12,1,1);
+block(22,16,3,1); block(17,3,1,1);
+[[8,2],[10,2],[23,2],[28,2],[1,16],[10,16],[28,16]].forEach(([x,y]) => block(x,y));
+const PLANTS = [[8,2],[10,2],[23,2],[28,2],[1,16],[10,16],[28,16]];
+const IDLE_SPOTS = [
+  {t:[2,12], pose:'stand', dir:'up', note:'ngopi'}, {t:[3,12], pose:'stand', dir:'up', note:'ngopi'},
+  {t:[4,15], pose:'sit', note:'istirahat'}, {t:[6,15], pose:'sit', note:'istirahat'},
+  {t:[13,14], pose:'sit', note:'santai'}, {t:[16,14], pose:'sit', note:'santai'}, {t:[19,14], pose:'sit', note:'membaca'},
+  {t:[24,9], pose:'stand', dir:'up', note:'diskusi'}, {t:[26,8], pose:'stand', dir:'up', note:'rapat'},
+  {t:[25,13], pose:'stand', dir:'left', note:'minum'}, {t:[20,11], pose:'stand', dir:'down', note:'jalan-jalan'},
+];
+function bfs(from, to){
+  const [sx,sy] = from, [tx,ty] = to; const key = (x,y) => y*COLS+x;
+  const prev = new Map([[key(sx,sy), null]]); const q = [[sx,sy]];
+  while (q.length) {
+    const [x,y] = q.shift();
+    if (x === tx && y === ty) break;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x+dx, ny = y+dy, k = key(nx,ny);
+      if (nx<0||ny<0||nx>=COLS||ny>=ROWS||prev.has(k)) continue;
+      if (grid[ny][nx] && !(nx===tx && ny===ty)) continue;
+      prev.set(k, [x,y]); q.push([nx,ny]);
+    }
+  }
+  if (!prev.has(key(tx,ty))) return [];
+  const path = []; let c = [tx,ty];
+  while (c) { path.unshift(c); c = prev.get(key(c[0],c[1])); }
+  return path.slice(1).map(([x,y]) => [x*T+8, y*T+12]);
+}
+const tileOf = (px,py) => [Math.max(1,Math.min(COLS-2,Math.floor(px/T))), Math.max(2,Math.min(ROWS-2,Math.floor((py-4)/T)))];
+
+/* ---------- static background ---------- */
+let bg = null, bgHour = -1, nightMode = 'auto';
+function isNight(){ if (nightMode !== 'auto') return nightMode === 'night'; const h = new Date().getHours(); return h >= 18 || h < 6; }
+function buildBg(){
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const R = (x,y,w,h,col) => { g.fillStyle = col; g.fillRect(x,y,w,h); };
+  // lantai kayu
+  for (let y=2;y<ROWS-1;y++) for (let x=1;x<COLS-1;x++) {
+    R(x*T,y*T,T,T, (y%2) ? '#d9c7a6' : '#d3c09e');
+    R(x*T,y*T+T-1,T,1,'#c2ad89'); if ((x+y)%3===0) R(x*T+((y*7)%T),y*T,1,T-1,'#c8b490');
+  }
+  // karpet kantor orchestrator
+  R(1*T,2*T,8*T,6*T,'#0f6d6e'); g.strokeStyle='#0b5657'; g.lineWidth=2; g.strokeRect(1*T+3,2*T+3,8*T-6,6*T-6);
+  for (let i=0;i<8;i++) R(1*T+8+i*15, 7*T+6, 6,2,'#138a8b');
+  // pantry ubin
+  for (let y=11;y<ROWS-1;y++) for (let x=1;x<9;x++) R(x*T,y*T,T,T,(x+y)%2 ? '#e9eeec':'#d6dfdb');
+  // area rapat
+  R(24*T,3*T,5*T,6*T,'#9fd6c0'); g.strokeStyle='#7fc3aa'; g.strokeRect(24*T+2,3*T+2,5*T-4,6*T-4);
+  // lounge rug
+  R(12*T,13*T,9*T,3*T,'#6c71b5'); for (let x=12*T+4;x<21*T-4;x+=8) R(x,13*T+3,4,1,'#8a8fd0'), R(x+4,16*T-4,4,1,'#8a8fd0');
+  // dinding atas
+  R(0,0,W,T,'#1f2726'); R(0,T,W,T,'#45524f'); R(0,2*T-3,W,3,'#2b3533');
+  const night = isNight(), h = new Date().getHours();
+  const sky = night ? '#14234a' : (h < 8 ? '#f6b98a' : h > 16 ? '#f29a6a' : '#8fd3e8');
+  [[11,2],[14,2],[18,2],[21,2],[1,1]].forEach(([x,w]) => {
+    if (x===1) return;
+    R(x*T+2,T+2,w*T-4,T-7,'#cfd8d5'); R(x*T+4,T+4,w*T-8,T-11,sky);
+    if (night) { R(x*T+8,T+6,1,1,'#fff'); R(x*T+20,T+8,1,1,'#fff'); } else R(x*T+6,T+6,6,2,'rgba(255,255,255,.7)');
+    R(x*T+w*T/2-1,T+4,1,T-11,'#cfd8d5');
+  });
+  // tanda neon DENSLAB di ruang orchestrator
+  R(2*T,T+4,5*T,T-9,'#0b1110'); g.fillStyle='#19a3a4'; g.font='bold 7px monospace'; g.fillText('DENSLAB',2*T+12,T+11);
+  // whiteboard ruang rapat
+  R(24*T+4,T+2,4*T,T-6,'#f5f7f6'); g.strokeStyle='#0b3289'; g.lineWidth=1;
+  g.beginPath(); g.moveTo(24*T+10,T+8); g.lineTo(24*T+30,T+5); g.lineTo(24*T+44,T+9); g.stroke();
+  R(24*T+50,T+5,10,2,'#f74835'); R(24*T+50,T+9,14,1,'#008c8d');
+  // dinding samping & bawah
+  R(0,0,T/2,H,'#1f2726'); R(W-T/2,0,T/2,H,'#1f2726'); R(0,H-T/2,W,T/2,'#1f2726');
+  R(T/2,2*T,T/2,H-2.5*T,'#2b3533'); R(W-T,2*T,T/2,H-2.5*T,'#2b3533'); R(0,H-T,W,T/2,'#2b3533');
+  // partisi kaca
+  g.fillStyle='rgba(170,220,235,.45)'; g.fillRect(9*T+5,2*T,6,7*T); g.fillRect(1*T,8*T+5,4*T,6); g.fillRect(7*T,8*T+5,3*T,6);
+  g.fillStyle='#7d9a9a'; g.fillRect(9*T+5,2*T,1,7*T); g.fillRect(9*T+10,2*T,1,7*T);
+  g.fillRect(1*T,8*T+5,4*T,1); g.fillRect(7*T,8*T+5,3*T,1);
+  // rak buku orchestrator
+  R(1*T,2*T,2*T,T,'#5a3d28'); ['#f74835','#008c8d','#ebe3a5','#53589a','#ff8a00','#c0ebd7'].forEach((c,i) => R(1*T+2+i*5,2*T+2,4,11,c));
+  // meja
+  DESKS.forEach(d => drawDeskStatic(g,d));
+  // meja rapat + kursi
+  R(25*T+2,4*T+2,3*T-4,3*T-4,'#7a5638'); R(25*T+2,7*T-4,3*T-4,2,'#5a3d28'); R(25*T+10,5*T+6,10,6,'#f5f7f6');
+  [[24,5],[28,5],[26,3],[26,7]].forEach(([x,y]) => R(x*T+4,y*T+4,8,8,'#2b3533'));
+  // pantry: konter, mesin kopi, wastafel, kulkas
+  R(1*T,11*T,5*T,T,'#8a8f8e'); R(1*T,11*T,5*T,3,'#b9c1bf');
+  R(1*T+3,11*T-4,10,14,'#2f2f2f'); R(1*T+5,11*T+2,6,4,'#c0392b');
+  R(3*T+2,11*T+4,12,7,'#cfd8d5'); R(3*T+5,11*T+6,6,3,'#8fc2d6');
+  R(5*T+1,10*T+2,14,T+12,'#e8eeec'); R(5*T+1,11*T+3,14,1,'#b9c1bf'); R(5*T+12,10*T+6,1,4,'#888');
+  // sofa + meja kopi pantry
+  R(4*T,15*T,3*T,T,'#53589a'); R(4*T,16*T-4,3*T,4,'#3e4277'); R(4*T,15*T,2,T,'#3e4277'); R(7*T-2,15*T,2,T,'#3e4277');
+  R(4*T+4,13*T+4,3*T-8,8,'#7a5638');
+  // beanbag lounge
+  [[13,14],[16,14],[19,14]].forEach(([x,y],i) => { g.fillStyle=['#ff8a00','#19a3a4','#f74835'][i]; g.beginPath(); g.ellipse(x*T+8,y*T+10,7,6,0,0,7); g.fill(); });
+  // server rack
+  R(27*T,12*T-6,2*T,2*T+6,'#1b1f1e'); for (let i=0;i<5;i++) R(27*T+3,12*T-3+i*7,2*T-6,4,'#2b3533');
+  // dispenser air
+  R(24*T+3,12*T-6,10,20,'#e8eeec'); R(24*T+4,12*T-5,8,8,'#8fd3e8');
+  // rak buku bawah
+  R(22*T,16*T,3*T,T,'#5a3d28'); for (let i=0;i<9;i++) R(22*T+2+i*5,16*T+2,4,11,['#ebe3a5','#0b3289','#c0ebd7','#a42423'][i%4]);
+  // easel Rin
+  R(17*T+3,3*T,10,12,'#fff4f8'); R(17*T+5,3*T+2,6,6,'#f3a6c8'); R(17*T+7,3*T+12,2,4,'#7a5638');
+  // tanaman
+  PLANTS.forEach(([x,y]) => { R(x*T+4,y*T+9,8,6,'#a24f2a'); g.fillStyle='#2f8f5b'; g.beginPath(); g.arc(x*T+8,y*T+6,6,0,7); g.fill(); g.fillStyle='#46b071'; g.beginPath(); g.arc(x*T+6,y*T+4,3,0,7); g.fill(); });
+  return c;
+}
+function drawDeskStatic(g,d){
+  const x0 = d.x*T, y0 = d.y*T, w = d.w*T;
+  g.fillStyle = '#8a6446'; g.fillRect(x0+1,y0+2,w-2,12);
+  g.fillStyle = '#6a4a32'; g.fillRect(x0+1,y0+14,w-2,2);
+  g.fillStyle = '#d9dedc'; g.fillRect(x0+w/2-5,y0+10,10,2);                       // keyboard
+  g.fillStyle = ['#ff8a00','#f5f7f6','#19a3a4'][d.x%3]; g.fillRect(x0+3,y0+6,3,3); // mug
+  d.screens = [];
+  const mon = (cx,mw=14) => { g.fillStyle='#1b1f1e'; g.fillRect(cx-mw/2,y0-3,mw,10); g.fillRect(cx-1,y0+7,2,2); d.screens.push([cx-mw/2+1,y0-2,mw-2,8]); };
+  if (d.kind === 'trade') { mon(x0+w/2-12,12); mon(x0+w/2,12); mon(x0+w/2+12,12); }
+  else if (d.kind === 'boss') { mon(x0+w/2-9,16); mon(x0+w/2+9,16); g.fillStyle='#ebe3a5'; g.fillRect(x0+w-8,y0+4,4,4); g.fillStyle='#2f8f5b'; g.fillRect(x0+4,y0+3,4,4); }
+  else if (d.kind === 'art') { mon(x0+w/2+3,14); g.fillStyle='#2b3533'; g.fillRect(x0+4,y0+8,8,5); }
+  else mon(x0+w/2,14);
+}
+
+/* ---------- agents ---------- */
+const SKIN = ['#f1c7a3','#e0ac85','#c98d63','#f5d2b8'];
+let agents = [], tasks = [], planes = [], selected = null, hovered = null, tid = 1;
+function defaultAgents(){
+  return [
+    {id:'orch', name:cfg.orch||'Dens', role:'Orchestrator', desk:'orch', hair:'#2a1a12', shirt:'#ff8a00', skin:SKIN[0], skills:['planning','delegasi','ringkasan'], model:cfg.model, fixed:true},
+    {id:'kode', name:'Kode', role:'Engineer', desk:'ws1', hair:'#141414', shirt:'#008c8d', skin:SKIN[1], skills:['kode','bug','fitur','website','build','refactor','ui','fix','komponen'], model:cfg.model, workdir:'~/Documents/AI'},
+    {id:'riset', name:'Riset', role:'Researcher', desk:'ws2', hair:'#6b3e1f', shirt:'#53589a', skin:SKIN[3], skills:['riset','cari','bandingkan','research','rangkum','library','dokumentasi'], model:cfg.model},
+    {id:'rin', name:'Rin', role:'Rin Studio', desk:'ws3', hair:'#e489b4', shirt:'#f74835', skin:SKIN[0], skills:['gambar','rin','foto','image','pose','generate','prompt','cosplay'], model:cfg.model, link:'rin'},
+    {id:'trader', name:'Trader', role:'Trading Desk', desk:'ws4', hair:'#3a2a20', shirt:'#0b3289', skin:SKIN[2], skills:['trade','trading','chart','xau','btc','analisa','market','order','entry','plan','gold','usdt'], model:cfg.model, link:'desk'},
+  ];
+}
+function initAgent(a, spot){
+  const d = DESKS.find(d => d.id === a.desk);
+  Object.assign(a, { px:0, py:0, path:[], dir:'down', anim:0, seated:false, pose:'stand', state:'idle', task:null, wander:rnd(2,8), note:'', doneT:0 });
+  if (spot === 'desk' || a.id === 'orch') { a.px = d.seat[0]; a.py = d.seat[1]; a.seated = true; a.pose = 'sit'; a.dir = 'up'; }
+  else { const s = spot || pick(IDLE_SPOTS); a.px = s.t[0]*T+8; a.py = s.t[1]*T+12; a.pose = s.pose; a.dir = s.dir || 'down'; a.note = s.note; }
+  return a;
+}
+const deskOf = a => DESKS.find(d => d.id === a.desk);
+const agentById = id => agents.find(a => a.id === id);
+function goTo(a, tile, after){
+  a.path = bfs(tileOf(a.px, a.py), tile); a.after = after; a.seated = false; a.pose = 'stand';
+  if (!a.path.length) after && after();
+}
+function goDesk(a){
+  const d = deskOf(a);
+  goTo(a, d.seatTile, () => { a.path = [[d.seat[0], d.seat[1]]]; a.after = () => { a.seated = true; a.pose = 'sit'; a.dir = 'up'; }; });
+}
+function goIdle(a){
+  const taken = new Set(agents.filter(o => o !== a && o.spot).map(o => o.spot));
+  const s = pick(IDLE_SPOTS.filter(s => !taken.has(s))) || IDLE_SPOTS[0];
+  a.spot = s; a.note = '';
+  goTo(a, s.t, () => { a.pose = s.pose; a.dir = s.dir || 'down'; a.note = s.note; });
+}
+
+/* ---------- drawing ---------- */
+function drawAgent(g, a, t){
+  const x = Math.round(a.px), y = Math.round(a.py);
+  const R = (dx,dy,w,h,c) => { g.fillStyle = c; g.fillRect(x+dx,y+dy,w,h); };
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x, y, 5, 2, 0, 0, 7); g.fill();
+  if (a === selected || a === hovered) { g.strokeStyle = a === selected ? '#ff8a00' : 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.setLineDash([2,2]); g.beginPath(); g.ellipse(x, y, 8, 3.5, 0, 0, 7); g.stroke(); g.setLineDash([]); }
+  const pants = '#2b3533';
+  if (a.seated) {                       // duduk menghadap meja (tampak punggung)
+    R(-5,-6,10,6,'#2b3533');            // dudukan kursi
+    const typing = a.state === 'working' ? Math.floor(t*10 + a.px) % 2 : 0;
+    R(-4,-12,8,7,a.shirt); R(-5,-12+typing,1,4,a.shirt); R(4,-12+(1-typing),1,4,a.shirt);
+    R(-4,-19,8,7,a.skin); R(-4,-19,8,6,a.hair); R(-2,-13,4,1,a.skin);
+    if (a.id === 'orch') { R(-5,-17,1,3,'#ff8a00'); R(4,-17,1,3,'#ff8a00'); R(-4,-20,8,1,'#ff8a00'); }
+    R(-6,-4,12,4,'#1b2221');            // sandaran kursi menutup kaki
+    return;
+  }
+  if (a.pose === 'sit') {               // duduk di sofa / beanbag
+    R(-3,-3,2,2,pants); R(1,-3,2,2,pants); R(-4,-9,8,6,a.shirt);
+    R(-4,-16,8,7,a.skin); R(-4,-16,8,3,a.hair); R(-4,-13,1,2,a.hair); R(3,-13,1,2,a.hair);
+    R(-2,-12,1,1,'#1b1f1e'); R(1,-12,1,1,'#1b1f1e');
+    if (a.id === 'orch') R(-4,-17,8,1,'#ff8a00');
+    return;
+  }
+  const walking = a.path.length > 0, f = walking ? Math.floor(a.anim*8) % 2 : 0;
+  R(-3,-4,2,f ? 3 : 4,pants); R(1,-4,2,f ? 4 : 3,pants);
+  R(-4,-10,8,6,a.shirt);
+  if (a.dir === 'left' || a.dir === 'right') { R(-1,-10+f,2,5,a.shirt); }
+  else { R(-5,-10,1,5,a.shirt); R(4,-10,1,5,a.shirt); R(-5,-6,1,1,a.skin); R(4,-6,1,1,a.skin); }
+  R(-4,-17,8,7,a.skin);
+  if (a.dir === 'up') R(-4,-17,8,6,a.hair);
+  else if (a.dir === 'left') { R(-4,-17,8,3,a.hair); R(1,-14,3,3,a.hair); R(-3,-13,1,1,'#1b1f1e'); }
+  else if (a.dir === 'right') { R(-4,-17,8,3,a.hair); R(-4,-14,3,3,a.hair); R(2,-13,1,1,'#1b1f1e'); }
+  else { R(-4,-17,8,3,a.hair); R(-4,-14,1,2,a.hair); R(3,-14,1,2,a.hair); R(-2,-13,1,1,'#1b1f1e'); R(1,-13,1,1,'#1b1f1e'); }
+  if (a.id === 'orch') { R(-5,-15,1,3,'#ff8a00'); R(4,-15,1,3,'#ff8a00'); R(-4,-18,8,1,'#ff8a00'); }
+}
+function drawScreens(g, t){
+  DESKS.forEach(d => {
+    const owner = agents.find(a => a.desk === d.id);
+    const working = owner && owner.seated && (owner.state === 'working' || owner.state === 'waiting');
+    d.screens.forEach(([x,y,w,h], si) => {
+      g.fillStyle = working ? '#0e2a2a' : (owner ? '#13201f' : '#0e1514'); g.fillRect(x,y,w,h);
+      if (!working) { if (owner) { g.fillStyle = '#19a3a4'; g.fillRect(x + ((Math.floor(t*2)+si*3) % (w-2)), y+h-2, 2, 1); } return; }
+      if (d.kind === 'trade') {
+        for (let i=0;i<w-1;i+=2) { const v = Math.sin(i*0.9 + t*2 + si*2)*2 + Math.sin(i*0.37 + si)*1.5; const up = Math.sin(i*1.7+t+si) > 0;
+          g.fillStyle = up ? '#2fbf71' : '#f74835'; g.fillRect(x+i, y+3+Math.round(v/2), 1, 2+(i%3)); }
+      } else if (d.kind === 'art') {
+        g.fillStyle = '#fbe3ee'; g.fillRect(x,y,w,h); g.fillStyle = '#e489b4'; g.fillRect(x+3,y+2,4,4); g.fillStyle = '#f74835';
+        g.fillRect(x+2+Math.floor(t*6)%(w-4), y+h-2, 2, 1);
+      } else if (d.kind === 'boss') {
+        g.fillStyle = '#ff8a00'; g.fillRect(x+1,y+1,4,2); g.fillStyle = '#19a3a4'; g.fillRect(x+6,y+1,w-8,2);
+        for (let i=0;i<4;i++) { g.fillStyle = '#c0ebd7'; g.fillRect(x+1+i*3, y+h-1-((Math.floor(t*3)+i)%4), 2, 1+((Math.floor(t*3)+i)%4)); }
+      } else {
+        const off = Math.floor(t*6);
+        for (let r=0;r<4;r++) { const ln = ((r+off)*7) % (w-3) + 2; g.fillStyle = ['#19a3a4','#ff9a1f','#c0ebd7','#53a3ff'][(r+off)%4]; g.fillRect(x+1+(r%2)*2, y+1+r*2, Math.min(ln, w-3), 1); }
+      }
+    });
+  });
+}
+function drawFrame(g, t, opts = {}){
+  const hr = new Date().getHours();
+  if (!bg || hr !== bgHour || bg.night !== isNight()) { bg = buildBg(); bg.night = isNight(); bgHour = hr; }
+  g.imageSmoothingEnabled = false;
+  g.drawImage(bg, 0, 0);
+  drawScreens(g, t);
+  // jam dinding
+  const now = new Date(); g.fillStyle = '#f5f7f6'; g.beginPath(); g.arc(16*T+8, T+8, 6, 0, 7); g.fill();
+  g.strokeStyle = '#0f1716'; g.lineWidth = 1; g.beginPath(); g.moveTo(16*T+8, T+8);
+  const ha = (now.getHours()%12 + now.getMinutes()/60)/12*Math.PI*2, ma = now.getMinutes()/60*Math.PI*2;
+  g.lineTo(16*T+8+Math.sin(ha)*3, T+8-Math.cos(ha)*3); g.moveTo(16*T+8, T+8); g.lineTo(16*T+8+Math.sin(ma)*5, T+8-Math.cos(ma)*5); g.stroke();
+  // LED server
+  for (let i=0;i<5;i++) for (let j=0;j<4;j++) { g.fillStyle = Math.sin(t*(3+i+j)+i*j) > .2 ? (j%2 ? '#ff8a00' : '#2fbf71') : '#2b3533'; g.fillRect(27*T+6+j*6, 12*T-2+i*7, 2, 2); }
+  // uap kopi
+  for (let i=0;i<3;i++) { const p = (t*0.8 + i/3) % 1; g.fillStyle = `rgba(255,255,255,${0.6*(1-p)})`; g.fillRect(1*T+8+Math.sin(p*6+i)*2, 11*T-6-p*10, 1, 1); }
+  // kursi kosong
+  DESKS.forEach(d => { if (!agents.some(a => a.seated && a.desk === d.id)) { g.fillStyle = '#2b3533'; g.fillRect(d.seat[0]-5, d.seat[1]-6, 10, 6); g.fillStyle = '#1b2221'; g.fillRect(d.seat[0]-6, d.seat[1]-4, 12, 4); } });
+  [...agents].sort((a,b) => a.py - b.py).forEach(a => drawAgent(g, a, t));
+  // pesawat kertas
+  planes.forEach(p => { const k = Math.min(1, p.t / p.dur), x = p.x0 + (p.x1-p.x0)*k, y = p.y0 + (p.y1-p.y0)*k - Math.sin(Math.PI*k)*28;
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(Math.round(p.x0 + (p.x1-p.x0)*k)-2, Math.round(p.y0+(p.y1-p.y0)*k), 4, 1);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x+4,y); g.lineTo(x-3,y-3); g.lineTo(x-1,y); g.lineTo(x-3,y+3); g.closePath(); g.fill(); g.fillStyle = '#cfd8d5'; g.fillRect(Math.round(x)-1, Math.round(y), 3, 1); });
+  // malam
+  if (isNight() && !opts.noNight) {
+    g.fillStyle = 'rgba(10,18,44,.42)'; g.fillRect(0,0,W,H);
+    g.globalCompositeOperation = 'lighter';
+    agents.forEach(a => { if (!(a.seated && (a.state === 'working' || a.state === 'waiting'))) return; const d = deskOf(a); const cx = d.x*T + d.w*T/2, cy = d.y*T + 4;
+      const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 26); gr.addColorStop(0, 'rgba(25,163,164,.35)'); gr.addColorStop(1, 'rgba(25,163,164,0)'); g.fillStyle = gr; g.fillRect(cx-26, cy-26, 52, 52); });
+    [[16,1],[5,12],[26,6]].forEach(([x,y]) => { const gr = g.createRadialGradient(x*T+8,y*T+8,2,x*T+8,y*T+8,40); gr.addColorStop(0,'rgba(255,190,110,.18)'); gr.addColorStop(1,'rgba(255,190,110,0)'); g.fillStyle = gr; g.fillRect(x*T-32,y*T-32,80,80); });
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+function drawPortrait(cv, a){
+  const g = cv.getContext('2d'); cv.width = 16; cv.height = 16; g.imageSmoothingEnabled = false; g.clearRect(0,0,16,16);
+  const R = (x,y,w,h,c) => { g.fillStyle = c; g.fillRect(x,y,w,h); };
+  R(3,11,10,5,a.shirt); R(4,3,8,8,a.skin); R(4,2,8,3,a.hair); R(4,5,1,3,a.hair); R(11,5,1,3,a.hair);
+  R(6,7,1,1,'#1b1f1e'); R(9,7,1,1,'#1b1f1e'); R(7,9,2,1,'#c46a5a');
+  if (a.id === 'orch') { R(3,4,1,4,'#ff8a00'); R(12,4,1,4,'#ff8a00'); R(4,1,8,1,'#ff8a00'); }
+}
+function drawBrandMark(){
+  const g = $('#brand-mark').getContext('2d'); const px = [[2,2],[3,2],[8,2],[9,2],[2,3],[9,3],[4,6],[5,6],[6,6],[7,6],[3,5],[8,5]];
+  g.fillStyle = '#fff'; [[3,3],[8,3]].forEach(([x,y]) => g.fillRect(x,y,1,2)); g.fillStyle = '#ff8a00'; [[3,7],[4,8],[5,8],[6,8],[7,8],[8,7]].forEach(([x,y]) => g.fillRect(x,y,1,1));
+}
+
+/* ================= SIMULATION ================= */
+const usage = { session:31, weekly:57, resetMin:142 };
+function newTask(title, agentId, o = {}){ const t = { id:tid++, title, agentId, status:'queued', progress:0, rate:rnd(2.2,4.2), created:Date.now(), tokens:0, ...o }; tasks.push(t); return t; }
+function runningCount(){ return tasks.filter(t => t.status === 'running' || t.status === 'needs_confirm').length; }
+function simTick(dt){
+  if (harnessAsleep()) return;
+  trackCaffeinate();
+  // jalankan antrian
+  for (const t of tasks) {
+    if (t.status !== 'queued') continue;
+    const a = agentById(t.agentId); if (!a || a.task || a.paused || a.offline || cfg.role === 'standby') continue;
+    if (t.after && tasks.some(x => x.group === t.group && x !== t && !['done','failed'].includes(x.status))) continue;
+    if (a.id !== 'orch' && runningCount() >= cfg.parallel) break;
+    t.status = 'running'; t.started = Date.now(); a.task = t; a.spot = null; a.note = '';
+    if (!a.seated) goDesk(a);
+  }
+  for (const a of agents) {
+    // gerak
+    if (a.path.length) {
+      const [tx,ty] = a.path[0], dx = tx - a.px, dy = ty - a.py, dist = Math.hypot(dx,dy), sp = 46*dt;
+      a.anim += dt; if (Math.abs(dx) > Math.abs(dy)) a.dir = dx > 0 ? 'right' : 'left'; else a.dir = dy > 0 ? 'down' : 'up';
+      if (dist <= sp) { a.px = tx; a.py = ty; a.path.shift(); if (!a.path.length && a.after) { const f = a.after; a.after = null; f(); } }
+      else { a.px += dx/dist*sp; a.py += dy/dist*sp; }
+    }
+    const t = a.task;
+    if (t) {
+      if (!a.seated) { a.state = 'walking'; continue; }
+      if (t.status === 'needs_confirm') { a.state = 'waiting'; continue; }
+      if (a.paused) { a.state = 'idle'; continue; }
+      a.state = 'working';
+      t.progress = Math.min(100, t.progress + t.rate*dt); t.tokens += Math.round(rnd(30,90)*dt*10);
+      usage.session = Math.min(99, usage.session + dt*0.012); usage.weekly = Math.min(99, usage.weekly + dt*0.003);
+      if (t.confirmAt && !t.confirmed && t.progress >= t.confirmAt) { t.status = 'needs_confirm'; askConfirm(t); }
+      if (t.progress >= 100) finishTask(a, t);
+    } else {
+      if (a.offline) { a.state = a.path.length ? 'walking' : 'offline'; continue; }
+      if (a.doneT > 0) { a.doneT -= dt; a.state = 'done'; if (a.doneT <= 0 && a.id !== 'orch') goIdle(a); continue; }
+      a.state = a.thinking ? 'working' : a.path.length ? 'walking' : 'idle';
+      if (a.id === 'orch') continue;
+      a.wander -= dt; if (a.wander <= 0 && !a.path.length) { a.wander = rnd(9,20); if (Math.random() < .6) goIdle(a); }
+    }
+  }
+  planes = planes.filter(p => { p.t += dt; if (p.t >= p.dur) { p.onArrive(); return false; } return true; });
+}
+function finishTask(a, t){
+  t.status = 'done'; t.progress = 100; t.ended = Date.now(); a.task = null; a.doneT = 2.2;
+  if (a.id !== 'orch') pushMsg('orch', `**${a.name}** selesai: ${t.title}.`);
+  const parent = t.group && tasks.filter(x => x.group === t.group);
+  if (parent && parent.every(x => x.status === 'done' || x.status === 'failed') && !t.groupClosed) {
+    parent.forEach(x => x.groupClosed = true);
+    setTimeout(() => streamMsg(`Semua tugas untuk "${t.groupTitle}" sudah selesai. Ringkasan dan file hasil ada di **Runs & logs**.`), 600);
+  }
+  renderAll();
+}
+
+/* ================= SERVER / SLEEP ================= */
+const sys = { macAwake:true, reach:true, sleepAt:0, startedAt:Date.now(), restarts:0, pid:48213, lastSeen:Date.now(), pairCode:null, pairExp:0, caf:null, log:[] };
+const isVps = () => cfg.mode === 'vps';
+const harnessAsleep = () => !isVps() && !sys.macAwake;          // mode Mac/manual: harness ikut tidur bersama Mac
+const onMac = a => a.link === 'rin' || a.link === 'desk';
+const macReachable = () => !isVps() || (sys.macAwake && cfg.node && cfg.node.paired);
+const caffeinateOn = () => cfg.mode === 'mac' && cfg.keepAwake && sys.macAwake && tasks.some(t => t.status === 'running' || t.status === 'needs_confirm');
+const hhmm = (d = new Date()) => d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+function slog(text, warn){ sys.log.push({ t:hhmm(), text, warn }); if (sys.log.length > 60) sys.log.shift(); if ($('#dlg').open && dlgTab === 'server') renderDlg(); }
+function fmtDur(s){ return s < 60 ? `${s} detik` : `${Math.floor(s/60)} menit ${s%60} detik`; }
+function trackCaffeinate(){
+  const on = caffeinateOn();
+  if (on === sys.caf) return; sys.caf = on;
+  if (cfg.mode !== 'mac') return;
+  slog(on ? `[power] caffeinate -i -s -w ${sys.pid} · ada tugas berjalan` : '[power] caffeinate dilepas · antrian kosong, Mac boleh tidur');
+}
+function bootLog(){
+  sys.log = [];
+  if (cfg.mode === 'mac') { slog(`[launchd] gui/501/id.denslab.harness spawned pid ${sys.pid}`); slog('Denslab Harness: http://127.0.0.1:4900'); }
+  else if (cfg.mode === 'vps') { slog(`[systemd] Started denslab-harness.service (pid ${sys.pid})`); slog(`[tailscale] serve https://${cfg.tailnet} → 127.0.0.1:4900`);
+    slog(cfg.node.paired ? '[node] harness-node Mac tersambung (wss, tailnet)' : '[node] belum ada Mac yang dipasangkan', !cfg.node.paired); }
+  else { slog('$ npm start'); slog('Denslab Harness: http://127.0.0.1:4900'); slog('[warn] tidak dijaga launchd/systemd', true); }
+  sys.caf = null;
+}
+function syncReach(){
+  const r = macReachable(); if (r === sys.reach) return; sys.reach = r;
+  if (!r) {
+    for (const a of agents.filter(onMac)) {
+      if (a.task) { const t = a.task; t.status = 'queued'; t.held = true; a.task = null; }
+      a.offline = true; a.doneT = 0; sendToSleep(a);
+    }
+    tasks.forEach(t => { const a = agentById(t.agentId); if (a && a.offline && t.status === 'queued') t.held = true; });
+  } else {
+    agents.filter(onMac).forEach(a => { a.offline = false; a.wander = rnd(.5, 2); a.note = ''; });
+    tasks.forEach(t => t.held = false);
+  }
+  checkPanels(); renderAll(); if (currentView !== 'office') mountPanel(currentView);
+}
+function sendToSleep(a){
+  const sofa = IDLE_SPOTS.filter(s => s.pose === 'sit' && !agents.some(o => o !== a && o.spot === s));
+  const s = sofa[0] || IDLE_SPOTS[2]; a.spot = s;
+  goTo(a, s.t, () => { a.pose = 'sit'; a.dir = 'down'; a.note = 'tidur'; });
+}
+function macSleep(reason){
+  if (!sys.macAwake) return;
+  if (reason === 'idle' && caffeinateOn()) {
+    const n = tasks.filter(t => t.status === 'running' || t.status === 'needs_confirm').length;
+    slog(`[power] idle sleep ditolak: caffeinate aktif (${n} tugas)`, true);
+    toast(`Mac tidak tidur: caffeinate menahan karena ${n} tugas berjalan. Tutup lid untuk memaksa.`); return;
+  }
+  sys.macAwake = false; sys.sleepAt = Date.now();
+  slog(reason === 'lid' ? '[power] lid ditutup → Mac tidur (caffeinate tidak bisa menahan)' : '[power] idle sleep', true);
+  if (isVps()) {
+    slog('[node] harness-node terputus: Mac tidur', true);
+    pushMsg('sys', `Mac tidur · harness-node terputus · ${hhmm()}`);
+    syncReach();
+    streamMsg('Mac sedang tidur, jadi **Rin** dan **Trader** offline. Tugas mereka aku tahan di antrian; agent lain tetap jalan di VPS.');
+  } else { setView('office'); renderAll(); }
+}
+function macWake(){
+  if (sys.macAwake) return;
+  const secs = Math.max(1, Math.round((Date.now() - sys.sleepAt)/1000)), dur = fmtDur(secs);
+  sys.macAwake = true; sys.lastSeen = Date.now();
+  if (isVps()) {
+    slog('[node] harness-node tersambung lagi'); pushMsg('sys', `Mac bangun · harness-node tersambung · ${hhmm()}`);
+    syncReach();
+    streamMsg(`Mac kembali online setelah ${dur}. **Rin** dan **Trader** melanjutkan antrian dari progress terakhir.`);
+    return;
+  }
+  const run = tasks.filter(t => t.status === 'running' || t.status === 'needs_confirm');
+  if (cfg.mode === 'manual') {
+    run.forEach(t => { t.progress = 0; t.tokens = 0; }); sys.restarts++; sys.startedAt = Date.now(); sys.pid += 7;
+    slog(`[warn] server mati selama tidur; dijalankan ulang manual (pid ${sys.pid})`, true);
+    streamMsg(`Server sempat mati selama ${dur} karena mode **manual**. ${run.length} run terputus dan diulang dari awal. Pindah ke mode **Mac · launchd** di Settings → Server agar ini tidak terulang.`);
+  } else {
+    let retried = 0;
+    run.forEach((t,i) => { if (run.length > 1 && i === run.length - 1) { t.progress = Math.max(0, t.progress - 12); retried++; } });
+    slog(`[wake] lompatan waktu ${secs} dtk terdeteksi → cek ${run.length} run`);
+    if (retried) slog(`[runner] 1 proses CLI mati saat tidur → diulang dari langkah terakhir`, true);
+    slog('[usage] limit dicek ulang · [panels] Rin Studio & Desk dicek ulang');
+    streamMsg(`Mac bangun setelah tidur ${dur}. Aku cek ${run.length} run yang terhenti: ${run.length - retried} dilanjutkan, ${retried} diulang dari langkah terakhir. Usage limit dan panel sudah dicek ulang.`);
+  }
+  checkPanels(); renderAll();
+}
+function setMode(m){
+  if (cfg.mode === m) return;
+  if (!sys.macAwake) macWake();
+  cfg.mode = m; if (m === 'vps') cfg.node = { paired:false };
+  store.set(cfg); sys.restarts = 0; sys.startedAt = Date.now(); sys.pid = 40000 + Math.floor(Math.random()*9000);
+  bootLog(); syncReach(); applyCfg();
+  toast(m === 'manual' ? 'Mode manual: server tidak dijaga lagi' : `${MODES[m].cmd} → ${MODES[m].unit} terpasang`);
+  if (m === 'vps') pushMsg('sys', 'Mode VPS · pasangkan Mac di Settings → Server agar Rin & Trader online');
+}
+function newPairCode(){
+  const c = () => Array.from({length:4}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
+  sys.pairCode = `HRN-${c()}-${c()}`; sys.pairExp = Date.now() + 600000; slog(`[node] kode pairing dibuat, berlaku 10 menit`);
+  renderDlg();
+  setTimeout(() => { if (!sys.pairCode || !isVps()) return; sys.pairCode = null; cfg.node = { paired:true, name:'MacBook (harness-node)', at:Date.now() }; store.set(cfg);
+    slog('[node] Mac dipasangkan: harness-node tersambung'); toast('Mac terpasang. Rin & Trader online.'); syncReach(); renderDlg(); }, 4000);
+}
+function revokeNode(){ cfg.node = { paired:false }; store.set(cfg); slog('[node] akses Mac dicabut', true); syncReach(); renderDlg(); }
+
+/* ---------- orchestrator planning ---------- */
+const short = s => { s = s.replace(/\s+/g,' ').trim(); return s.length > 46 ? s.slice(0,44) + '…' : s; };
+function planTasks(text){
+  const low = text.toLowerCase(), out = [];
+  const m = low.match(/^@(\w+)/);
+  if (m) { const a = agents.find(a => a.name.toLowerCase() === m[1]); if (a) return [{a, title: short(text.replace(/^@\w+\s*/,'')) || 'Tugas langsung'}]; }
+  const VERB = {kode:'Implementasi', riset:'Riset', rin:'Rin Studio', trader:'Analisa chart'};
+  const clauses = text.split(/\s*(?:,|;|\blalu\b|\bdan\b|\bkemudian\b|\bterus\b|\bthen\b)\s*/i).filter(c => c.trim().length > 2);
+  for (const c of clauses) {
+    const cl = c.toLowerCase();
+    const a = agents.find(a => a.id !== 'orch' && a.skills.some(k => cl.includes(k)));
+    if (!a) continue;
+    const prev = out.find(o => o.a === a);
+    if (prev) { prev.title += ' + ' + short(c); continue; }
+    const title = c.charAt(0).toUpperCase() + c.slice(1);
+    out.push({a, title:`${VERB[a.id] ? VERB[a.id] + ': ' : ''}${short(title)}`, confirm: a.id === 'trader' && /order|entry|buy|sell|beli|jual|posisi/.test(low) ? rnd(45,70) : null});
+  }
+  if (!out.length) out.push({a:agentById('riset'), title:`Riset & rangkum: ${short(text)}`});
+  if (out.length > 1 || /review|cek|periksa/.test(low)) out.push({a:agentById('orch'), title:'Review hasil & tulis ringkasan', after:true});
+  return out;
+}
+function handleCommand(text){
+  pushMsg('user', text);
+  const orch = agentById('orch'); orch.thinking = true;
+  const typingId = pushMsg('orch', '<span class="typing"><i></i><i></i><i></i></span>', {raw:true});
+  setTimeout(() => {
+    removeMsg(typingId);
+    const plan = planTasks(text), group = 'g' + Date.now();
+    const lines = plan.map((p,i) => `${i+1}. **${p.a.name}** — ${p.title}${p.confirm ? ' (butuh konfirmasi sebelum order)' : ''}`).join('\n');
+    streamMsg(`Oke, aku pecah jadi ${plan.length} tugas:\n${lines}`, () => {
+      orch.thinking = false;
+      plan.forEach((p, i) => {
+        const t = newTask(p.title, p.a.id, { confirmAt:p.confirm, group, groupTitle:short(text), status:'planned', after:!!p.after });
+        if (p.a.id === 'orch') { setTimeout(() => { t.status = 'queued'; t.rate = rnd(6,9); renderAll(); }, 400); return; }
+        const od = deskOf(orch), target = p.a;
+        setTimeout(() => planes.push({ x0: od.seat[0], y0: od.seat[1]-14, x1: target.px, y1: target.py-14, t:0, dur:1.1,
+          onArrive: () => { t.status = 'queued'; renderAll(); } }), i*260);
+      });
+      renderAll();
+    });
+  }, 900);
+}
+
+/* ================= CHAT ================= */
+let msgs = [], mid = 1;
+function pushMsg(from, text, o = {}){ const m = { id:mid++, from, text, ...o }; msgs.push(m); renderChat(); return m.id; }
+function removeMsg(id){ msgs = msgs.filter(m => m.id !== id); renderChat(); }
+function streamMsg(full, done){
+  const id = pushMsg('orch', ''); const m = msgs.find(m => m.id === id); let i = 0;
+  const step = () => { i = Math.min(full.length, i + 3); m.text = full.slice(0, i); renderChat(); if (i < full.length) setTimeout(step, 14); else done && done(); };
+  step();
+}
+function askConfirm(t){
+  const a = agentById(t.agentId);
+  pushMsg('orch', `**${a.name}** butuh konfirmasi: siapkan order dari plan "${t.title}". Lot 0.05, SL dan TP sesuai plan. Akun **DEMO**.`, { confirm:t.id });
+  toast(`${a.name} menunggu konfirmasi kamu`);
+  renderAll();
+}
+function renderChat(){
+  const el = $('#chat'); const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  el.innerHTML = msgs.map(m => {
+    const who = m.from === 'user' ? '' : m.from === 'orch' ? `<div class="who">${esc(agentById('orch')?.name || 'Dens').toUpperCase()} · ORCHESTRATOR</div>` : '';
+    const body = m.raw ? m.text : md(m.text);
+    let acts = '';
+    if (m.confirm) { const t = tasks.find(t => t.id === m.confirm);
+      acts = t && t.status === 'needs_confirm' ? `<div class="acts"><button class="btn btn-accent btn-sm" data-ok="${t.id}">Konfirmasi</button><button class="btn btn-outline btn-sm" data-no="${t.id}">Tolak</button></div>`
+           : `<div class="hint" style="margin-top:6px">${t && t.status === 'failed' ? 'Ditolak' : 'Dikonfirmasi'}</div>`; }
+    return `<div class="msg ${m.from}${m.confirm ? ' confirm' : ''}">${who}${body}${acts}</div>`;
+  }).join('');
+  if (atBottom) el.scrollTop = el.scrollHeight;
+  el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const t = tasks.find(t => t.id === +b.dataset.ok); t.confirmed = true; t.status = 'running'; pushMsg('sys', `Order dikonfirmasi · ${new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`); renderAll(); });
+  el.querySelectorAll('[data-no]').forEach(b => b.onclick = () => { const t = tasks.find(t => t.id === +b.dataset.no); const a = agentById(t.agentId); t.status = 'failed'; a.task = null; a.doneT = 1.5; pushMsg('sys', 'Order ditolak, plan disimpan ke journal'); renderAll(); });
+}
+const CHIPS = ['Buat 3 gambar Rin pose cafe sore', 'Analisa XAUUSD H1 dan siapkan order', 'Riset library pathfinding untuk sprite', 'Fix bug sidebar collapse di website', '@Riset rangkum berita market hari ini'];
+$('#chips').innerHTML = CHIPS.map(c => `<button class="chip" type="button">${esc(c)}</button>`).join('');
+$('#chips').onclick = e => { const b = e.target.closest('.chip'); if (b) { $('#chat-in').value = b.textContent; $('#chat-in').focus(); } };
+$('#composer').onsubmit = e => { e.preventDefault(); const v = $('#chat-in').value.trim(); if (!v) return; $('#chat-in').value = ''; handleCommand(v); };
+$('#chat-in').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); } };
+
+/* ================= RENDER UI ================= */
+let todoFilter = 'all';
+const STATUS_TXT = { idle:'santai', walking:'berjalan', working:'bekerja', waiting:'menunggu kamu', done:'selesai', offline:'offline · Mac tidur' };
+const DOT = { idle:'', walking:'', working:'work', waiting:'wait', done:'ok', offline:'bad' };
+function renderAgents(){
+  const col = $('#body').classList.contains('l-col');
+  $('#agent-count').textContent = `Agents · ${agents.length}`;
+  const el = $('#agent-list');
+  if (el.children.length !== agents.length) {
+    el.innerHTML = agents.map(a => `<button class="agent-row" data-a="${a.id}" title="${esc(a.name)} · ${esc(a.role)}"><canvas></canvas><div class="meta hide-col"><div class="nm">${esc(a.name)}<span class="dot"></span>${a.fixed ? '<span class="badge" style="height:18px;font-size:10px">default</span>' : ''}</div><div class="ts"></div></div></button>`).join('');
+    el.querySelectorAll('.agent-row').forEach((r,i) => { drawPortrait(r.querySelector('canvas'), agents[i]); r.onclick = () => selectAgent(agents[i]); });
+  }
+  el.querySelectorAll('.agent-row').forEach((r,i) => { const a = agents[i];
+    r.classList.toggle('sel', a === selected);
+    r.querySelector('.dot').className = 'dot ' + (DOT[a.state] || '');
+    r.querySelector('.ts').textContent = a.task ? `${Math.floor(a.task.progress)}% · ${a.task.title}` : `${a.role} · ${a.paused ? 'dijeda' : (a.note || STATUS_TXT[a.state])}`;
+  });
+}
+function renderUsage(){
+  const P = PROVIDERS[cfg.provider];
+  const cls = v => v > 85 ? 'crit' : v > 65 ? 'warn' : '';
+  const h = Math.floor(usage.resetMin/60), mn = Math.round(usage.resetMin%60);
+  $('#usage').innerHTML = `
+    <div class="hide-col" style="display:flex;align-items:center;gap:8px"><span class="logo" style="width:22px;height:22px;border-radius:7px;background:${P.color};color:#fff;display:grid;place-items:center;font:700 11px var(--mono)">${P.letter}</span><b style="font-size:13px">${P.label} · ${cfg.model}</b></div>
+    <div class="usage-row hide-col"><div class="top"><span>Sesi 5 jam</span><b>${Math.round(usage.session)}%</b></div><div class="bar ${cls(usage.session)}"><i style="width:${usage.session}%"></i></div><span class="hint" style="font-size:11px">reset ${h}j ${mn}m lagi</span></div>
+    <div class="usage-row hide-col"><div class="top"><span>Mingguan</span><b>${Math.round(usage.weekly)}%</b></div><div class="bar ${cls(usage.weekly)}"><i style="width:${usage.weekly}%"></i></div><span class="hint" style="font-size:11px">reset Senin 07:00</span></div>
+    <div class="col-only" style="gap:6px" title="Sesi 5 jam ${Math.round(usage.session)}% · Mingguan ${Math.round(usage.weekly)}%"><div class="ring" style="background:conic-gradient(var(--brand) ${usage.session*3.6}deg,var(--fill2) 0)"><span>${Math.round(usage.session)}</span></div><div class="ring" style="background:conic-gradient(var(--accent) ${usage.weekly*3.6}deg,var(--fill2) 0)"><span>${Math.round(usage.weekly)}</span></div></div>`;
+}
+function renderTodos(){
+  const vis = tasks.filter(t => t.status !== 'planned').filter(t => todoFilter === 'all' ? true : todoFilter === 'done' ? (t.status === 'done' || t.status === 'failed') : !(t.status === 'done' || t.status === 'failed'));
+  const order = { needs_confirm:0, running:1, queued:2, done:3, failed:4 };
+  vis.sort((a,b) => order[a.status] - order[b.status] || b.id - a.id);
+  const active = tasks.filter(t => ['running','needs_confirm','queued'].includes(t.status)).length;
+  $('#todo-count').textContent = `${active} aktif`; $('#rail-todo').textContent = active;
+  $('#rail-wait').classList.toggle('hidden', !tasks.some(t => t.status === 'needs_confirm'));
+  const lbl = { queued:'antri', running:'berjalan', needs_confirm:'konfirmasi', done:'selesai', failed:'ditolak' };
+  $('#todos').innerHTML = vis.length ? vis.map(t => { const a = agentById(t.agentId) || {name:'?', shirt:'#888'};
+    return `<div class="todo ${t.status}" data-t="${t.id}"><span class="ck">${t.status==='done' ? '<svg class="i" style="width:12px;height:12px;stroke-width:3"><path d="m5 12 4 4 10-10"/></svg>' : t.status==='needs_confirm' ? '!' : t.status==='failed' ? '×' : ''}</span>
+      <div><div class="tt">${esc(t.title)}</div><div class="sub"><span style="display:flex;align-items:center;gap:5px"><i class="dot" style="background:${a.shirt}"></i>${esc(a.name)}</span>
+      ${t.status === 'running' || t.status === 'needs_confirm' ? `<div class="bar ${t.status==='needs_confirm'?'warn':''}"><i style="width:${t.progress}%"></i></div><b class="mono" style="font-weight:500">${Math.floor(t.progress)}%</b>` : `<span class="badge${t.status==='needs_confirm'?' hl':''}" style="height:18px">${t.held && t.status === 'queued' ? 'menunggu Mac' : lbl[t.status]}</span>`}</div></div></div>`; }).join('')
+    : `<div class="hint" style="padding:20px;text-align:center">Belum ada todo. Kirim perintah di chat.</div>`;
+  $$('#todos .todo').forEach(el => el.onclick = () => { const t = tasks.find(t => t.id === +el.dataset.t); selectAgent(agentById(t.agentId)); });
+}
+$('#todo-seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; todoFilter = b.dataset.f; $$('#todo-seg button').forEach(x => x.classList.toggle('on', x === b)); renderTodos(); };
+function renderHud(){
+  const n = s => agents.filter(a => a.state === s).length;
+  $('#hud').innerHTML = `<span class="hud-chip"><span class="dot work"></span>${n('working')} bekerja</span>` +
+    (n('waiting') ? `<span class="hud-chip" style="border-color:var(--accent)"><span class="dot wait"></span>${n('waiting')} menunggu kamu</span>` : '') +
+    `<span class="hud-chip"><span class="dot"></span>${n('idle') + n('walking') + n('done')} santai</span>` +
+    (n('offline') ? `<span class="hud-chip"><span class="dot bad"></span>${n('offline')} offline · Mac tidur</span><button class="hud-chip" data-wake style="cursor:pointer">Bangunkan Mac</button>` : '') +
+    (caffeinateOn() ? `<span class="hud-chip" title="caffeinate menahan Mac tetap bangun selama ada tugas">caffeinate aktif</span>` : '');
+  $$('#hud [data-wake]').forEach(b => b.onclick = macWake);
+  const ov = $('#sleep-ov'), asleep = harnessAsleep(); ov.classList.toggle('hidden', !asleep);
+  if (asleep) { $('#sleep-title').textContent = cfg.mode === 'manual' ? 'Mac tidur, server ikut mati' : 'Mac sedang tidur';
+    $('#sleep-text').textContent = cfg.mode === 'manual' ? 'Mode manual tidak dijaga launchd. Saat bangun, run yang terputus harus diulang dari awal.'
+      : `Harness di Mac ikut berhenti sejak ${new Date(sys.sleepAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}. Saat bangun, launchd memastikan server hidup dan run yang terhenti dicek ulang.`; }
+  const run = tasks.filter(t => t.status === 'running' || t.status === 'needs_confirm');
+  const tok = tasks.reduce((s,t) => s + t.tokens, 0);
+  const modeSpan = cfg.mode === 'mac' ? `<span><span class="dot ${sys.macAwake ? 'ok' : 'bad'}"></span>launchd · id.denslab.harness</span><span>caffeinate ${caffeinateOn() ? 'aktif' : 'mati'}</span>`
+    : cfg.mode === 'vps' ? `<span><span class="dot ok"></span>systemd · ${esc(cfg.tailnet)}</span><span><span class="dot ${macReachable() ? 'ok' : 'bad'}"></span>harness-node ${!cfg.node.paired ? 'belum dipasang' : sys.macAwake ? 'Mac online' : 'Mac tidur'}</span>`
+    : `<span><span class="dot wait"></span>npm start · tidak dijaga</span>`;
+  $('#statusbar').innerHTML = `${modeSpan}<span>${run.length}/${cfg.parallel} slot agent</span><span>${(tok/1000).toFixed(1)}k token sesi ini</span><span><span class="dot ${panelState.rin ? 'ok':'bad'}"></span>Rin Studio</span><span><span class="dot ${panelState.desk ? 'ok':'bad'}"></span>Trading Desk</span><span style="margin-left:auto">${PROVIDERS[cfg.provider].cli}</span>`;
+  if (currentView === 'office') $('#view-sub').textContent = `${agents.length} agent · ${isNight() ? 'malam' : 'siang'} · ${MODES[cfg.mode].label}`;
+}
+function renderLabels(scale){
+  const box = $('#labels');
+  if (box.children.length !== agents.length) box.innerHTML = agents.map(() => '<div class="ag-label"></div>').join('');
+  agents.forEach((a,i) => { const el = box.children[i];
+    el.style.left = (a.px*scale) + 'px'; el.style.top = ((a.py - 21)*scale) + 'px';
+    const focus = a === selected || a === hovered;
+    let html = '';
+    if (focus && a.task) html += `<div class="bub">${esc(a.task.title)}</div>`;
+    else if (focus && !a.task) html += `<div class="bub">${esc(a.note || STATUS_TXT[a.state])}</div>`;
+    if (a.state === 'waiting') html += `<div class="warn">!</div>`;
+    const st = a.state === 'offline' ? '<span class="st" style="color:#9aa8a5">zzz</span>' : a.state === 'working' ? `<span class="st" style="color:#19a3a4">${a.task ? Math.floor(a.task.progress) + '%' : '…'}</span>` : a.state === 'done' ? '<span class="st" style="color:#2fbf71">✓</span>' : '';
+    html += `<div class="tag">${esc(a.name)}${st}</div>`;
+    if (a.task && a.seated) html += `<div class="pb"><i style="width:${a.task.progress}%;${a.state==='waiting'?'background:#ff8a00':''}"></i></div>`;
+    if (el._h !== html) { el.innerHTML = html; el._h = html; }
+    el.style.zIndex = Math.round(a.py) + (focus ? 1000 : 0);
+  });
+}
+function renderAgentCard(){
+  const el = $('#agent-card'); const a = selected;
+  if (!a || currentView !== 'office') { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const t = a.task;
+  const html = `<div class="hd"><canvas></canvas><div style="flex:1;min-width:0"><b style="font-size:15px">${esc(a.name)}</b><div class="hint">${esc(a.role)} · <span class="mono">${esc(a.model)}</span></div></div><button class="icon-btn" id="ac-x"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="badge ${a.state==='working'?'soft':a.state==='waiting'?'hl':''}">${a.paused ? 'dijeda' : STATUS_TXT[a.state]}</span>${a.skills.slice(0,3).map(s => `<span class="badge">${esc(s)}</span>`).join('')}</div>
+    ${t ? `<div><div style="font-weight:600;font-size:13px;margin-bottom:6px">${esc(t.title)}</div><div class="bar ${t.status==='needs_confirm'?'warn':''}"><i style="width:${t.progress}%"></i></div><div class="hint mono" style="font-size:11px;margin-top:4px">${Math.floor(t.progress)}% · ${(t.tokens/1000).toFixed(1)}k token</div></div>` : `<div class="hint">Tidak ada tugas. ${esc(a.note ? 'Sedang ' + a.note + '.' : '')}</div>`}
+    <div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" id="ac-chat">Chat @${esc(a.name)}</button>${a.id !== 'orch' ? `<button class="btn btn-ghost btn-sm" id="ac-pause">${a.paused ? 'Lanjutkan' : 'Jeda'}</button>` : ''}${a.link ? `<button class="btn btn-ghost btn-sm" id="ac-open"><svg class="i" style="width:15px;height:15px"><use href="#i-ext"/></svg>Panel</button>` : ''}</div>`;
+  if (el._h === html) return; el._h = html; el.innerHTML = html;
+  drawPortrait(el.querySelector('canvas'), a);
+  $('#ac-x').onclick = () => selectAgent(null);
+  $('#ac-chat').onclick = () => { openRight(); $('#chat-in').value = `@${a.name} `; $('#chat-in').focus(); };
+  $('#ac-pause') && ($('#ac-pause').onclick = () => { a.paused = !a.paused; renderAll(); });
+  $('#ac-open') && ($('#ac-open').onclick = () => setView(a.link));
+}
+function selectAgent(a){ selected = a; if (a && currentView !== 'office') setView('office'); renderAll(); }
+function renderAll(){ renderAgents(); renderUsage(); renderTodos(); renderHud(); renderChat(); renderAgentCard(); }
+
+/* ================= CANVAS LOOP ================= */
+let scale = 2, last = 0;
+const cv = $('#office'), ctx = cv.getContext('2d');
+function fit(){
+  const r = $('#office-wrap').getBoundingClientRect();
+  let s = Math.min((r.width - 32)/W, (r.height - 32)/H); s = s >= 2 ? Math.floor(s*4)/4 : Math.max(.5, s);
+  scale = s; cv.style.width = W*s + 'px'; cv.style.height = H*s + 'px';
+  $('#office-stage').style.width = W*s + 'px'; $('#office-stage').style.height = H*s + 'px';
+}
+new ResizeObserver(fit).observe($('#office-wrap'));
+function loop(ts){
+  const t = ts/1000, dt = Math.min(.1, (ts - last)/1000 || 0); last = ts;
+  if (cfg && SS.getItem('dh.auth')) try {
+    simTick(dt);
+    if (currentView === 'office') { drawFrame(ctx, t); renderLabels(scale); }
+    if (Math.floor(t*4) !== Math.floor((t-dt)*4)) { renderAgents(); renderUsage(); renderHud(); renderAgentCard();
+      if (tasks.some(t => t.status === 'running')) renderTodos(); }
+  } catch (err) { console.error(err); }
+  requestAnimationFrame(loop);
+}
+cv.addEventListener('mousemove', e => { const x = e.offsetX/scale, y = e.offsetY/scale;
+  hovered = agents.find(a => Math.abs(a.px - x) < 7 && y > a.py - 20 && y < a.py + 3) || null; cv.style.cursor = hovered ? 'pointer' : 'default'; });
+cv.addEventListener('mouseleave', () => hovered = null);
+cv.addEventListener('click', () => selectAgent(hovered));
+$('#daynight').onclick = () => { nightMode = {auto:'day', day:'night', night:'auto'}[nightMode]; $('#daynight').textContent = {auto:'Auto', day:'Siang', night:'Malam'}[nightMode]; bg = null; };
+
+function drawLoginArt(){
+  if (!agents.length) seed();
+  const g = $('#login-canvas').getContext('2d'); let start = performance.now();
+  const tick = ts => { if ($('#login').classList.contains('hidden')) return; simTick(1/60); drawFrame(g, ts/1000); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+
+/* ================= VIEWS / PANELS ================= */
+let currentView = 'office';
+const panelState = { rin:false, desk:false };
+const PANEL_INFO = {
+  rin: { title:'Rin Studio', cmd:'cd ~/Documents/AI/rin-studio\nbash scripts/dev-local.sh 3000' },
+  desk:{ title:'Trading Desk', cmd:'cd ~/"Documents/AI/Claude Project/Denslab - Trading"\nscripts/launchagent.sh install   # atau: npm start (port 4817)' },
+};
+async function probe(url){
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 2500);
+  try { await fetch(url, { mode:'no-cors', cache:'no-store', signal:ctl.signal }); return true; } catch { return false; } finally { clearTimeout(to); }
+}
+async function checkPanels(){
+  for (const k of ['rin','desk']) { panelState[k] = macReachable() && await probe(cfg.panels[k]); $('#dot-'+k).className = 'dot ' + (panelState[k] ? 'ok' : 'bad'); }
+  renderHud();
+}
+async function mountPanel(k){
+  const el = $('#view-'+k), url = cfg.panels[k], P = PANEL_INFO[k];
+  if (!macReachable()) {
+    panelState[k] = false; $('#dot-'+k).className = 'dot bad';
+    const paired = cfg.node && cfg.node.paired;
+    el.innerHTML = `<div class="fallback"><div class="box"><span class="badge red">${paired ? 'Mac tidur' : 'Mac belum dipasangkan'}</span><h3>${P.title} ada di Mac</h3>
+      <p class="hint" style="margin:0">Harness berjalan di VPS, sedangkan ${P.title} tetap di Mac (loopback, tidak dibuka ke internet). ${paired ? 'Tugas untuk agent ' + (k === 'rin' ? 'Rin' : 'Trader') + ' antri sampai Mac bangun dan harness-node tersambung lagi.' : 'Pasangkan Mac lewat Settings → Server.'}</p>
+      <div style="display:flex;gap:8px">${paired ? '<button class="btn btn-primary btn-sm" data-wake>Bangunkan Mac</button>' : '<button class="btn btn-primary btn-sm" data-dlg="server">Pasangkan Mac</button>'}</div></div></div>`;
+    el.querySelectorAll('[data-wake]').forEach(b => b.onclick = macWake);
+    el.querySelectorAll('[data-dlg]').forEach(b => b.onclick = () => openDlg(b.dataset.dlg));
+    renderHud(); return;
+  }
+  const up = await probe(url); panelState[k] = up; $('#dot-'+k).className = 'dot ' + (up ? 'ok' : 'bad');
+  if (up) { if (!el.querySelector('iframe') || el.querySelector('iframe').dataset.src !== url) el.innerHTML = `<iframe class="panel" src="${esc(url)}" data-src="${esc(url)}" title="${P.title}"></iframe>`; }
+  else el.innerHTML = `<div class="fallback"><div class="box"><span class="badge red">tidak terhubung</span><h3>${P.title} belum berjalan</h3>
+    <p class="hint" style="margin:0">Harness mencoba <span class="mono">${esc(url)}</span>. Jalankan servernya, lalu coba lagi. Di versi asli harness bisa menyalakannya sendiri.</p>
+    <div class="term">${esc(P.cmd).split('\n').map(l => '<span>$</span> ' + l).join('<br>')}</div>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" id="retry-${k}">Coba lagi</button><button class="btn btn-outline btn-sm" data-dlg="settings">Ubah URL</button></div></div></div>`;
+  $('#retry-'+k) && ($('#retry-'+k).onclick = () => mountPanel(k));
+  el.querySelectorAll('[data-dlg]').forEach(b => b.onclick = () => openDlg(b.dataset.dlg));
+  renderHud();
+}
+function setView(v){
+  currentView = v;
+  $$('#tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.view === v));
+  ['office','rin','desk'].forEach(k => $('#view-'+k).classList.toggle('hidden', k !== v));
+  $('#office-tools').style.visibility = v === 'office' ? 'visible' : 'hidden';
+  $('#view-title').textContent = v === 'office' ? 'Kantor agent' : PANEL_INFO[v].title;
+  $('#view-sub').textContent = v === 'office' ? '' : cfg.panels[v];
+  if (v !== 'office') mountPanel(v);
+  renderAgentCard(); renderHud();
+}
+$('#tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) setView(b.dataset.view); };
+
+/* ---------- collapse ---------- */
+const body = $('#body');
+function setCol(side, on){ body.classList.toggle(side === 'l' ? 'l-col' : 'r-col', on); LS.setItem('dh.col.'+side, on ? '1' : ''); setTimeout(() => { renderAgents(); renderUsage(); }, 10); }
+$('#toggle-left').onclick = () => setCol('l', !body.classList.contains('l-col'));
+$('#toggle-right').onclick = () => setCol('r', true);
+$('#expand-right').onclick = openRight; $$('[data-open-right]').forEach(b => b.onclick = openRight);
+function openRight(){ setCol('r', false); }
+function focusMode(){ const on = !(body.classList.contains('l-col') && body.classList.contains('r-col')); setCol('l', on); setCol('r', on); }
+$('#focus-btn').onclick = focusMode;
+
+/* ================= DIALOG ================= */
+let dlgTab = 'settings';
+function openDlg(tab){ dlgTab = tab; renderDlg(); if (!$('#dlg').open) $('#dlg').showModal(); }
+$$('[data-dlg]').forEach(b => b.onclick = () => openDlg(b.dataset.dlg));
+$('#dlg-close').onclick = () => $('#dlg').close();
+$('#dlg-nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { dlgTab = b.dataset.tab; renderDlg(); } };
+$('#add-agent').onclick = () => { openDlg('agents'); setTimeout(() => $('#na-name')?.focus(), 50); };
+function renderDlg(){
+  $$('#dlg-nav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === dlgTab));
+  const B = $('#dlg-body'), P = PROVIDERS[cfg.provider];
+  $('#dlg-title').textContent = { settings:'Settings', agents:'Agents', skills:'Skills & MCP', runs:'Runs & logs', server:'Server' }[dlgTab];
+  if (dlgTab === 'settings') {
+    B.innerHTML = `
+      <div><div class="label" style="margin-bottom:10px">Provider AI</div><div class="choice-grid">${Object.entries(PROVIDERS).map(([k,p]) => `<button class="choice ${cfg.provider===k?'on':''}" data-prov="${k}" style="padding:14px"><span style="display:flex;gap:10px;align-items:center"><span class="logo" style="background:${p.color};width:30px;height:30px;font-size:13px">${p.letter}</span><b>${p.label}</b></span><span class="hint">${p.cli}</span></button>`).join('')}</div></div>
+      <div class="grid2">
+        <div class="field"><label>Model default</label><select class="input" id="s-model">${P.models.map(m => `<option value="${m.id}" ${m.id===cfg.model?'selected':''}>${m.name}</option>`).join('')}</select></div>
+        <div class="field"><label>Agent paralel maks: <span id="s-parv">${cfg.parallel}</span></label><input type="range" min="1" max="5" value="${cfg.parallel}" id="s-par" style="accent-color:var(--brand);margin-top:12px"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>URL Rin Studio</label><input class="input mono" id="s-rin" value="${esc(cfg.panels.rin)}"></div>
+        <div class="field"><label>URL Trading Desk</label><input class="input mono" id="s-desk" value="${esc(cfg.panels.desk)}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Kunci otomatis</label><select class="input" id="s-lock">${[5,15,30,60,0].map(m => `<option value="${m}" ${cfg.autolock===m?'selected':''}>${m ? m + ' menit idle' : 'Tidak pernah'}</option>`).join('')}</select></div>
+        <div class="field"><label>Ganti password</label><input class="input" id="s-pw" type="password" placeholder="Password baru (min 10)"></div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:16px">
+        <button class="btn btn-ghost" id="s-reset" style="color:var(--red)">Reset prototype</button>
+        <button class="btn btn-primary" id="s-save">Simpan</button>
+      </div>`;
+    let prov = cfg.provider;
+    B.querySelectorAll('[data-prov]').forEach(b => b.onclick = () => { prov = b.dataset.prov; B.querySelectorAll('[data-prov]').forEach(x => x.classList.toggle('on', x === b));
+      $('#s-model').innerHTML = PROVIDERS[prov].models.map(m => `<option value="${m.id}">${m.name}</option>`).join(''); });
+    $('#s-par').oninput = e => $('#s-parv').textContent = e.target.value;
+    $('#s-save').onclick = async () => {
+      const pw = $('#s-pw').value;
+      if (pw && pw.length < 10) { toast('Password baru minimal 10 karakter'); return; }
+      cfg.provider = prov; cfg.model = $('#s-model').value; cfg.parallel = +$('#s-par').value; cfg.autolock = +$('#s-lock').value;
+      cfg.panels.rin = $('#s-rin').value.trim(); cfg.panels.desk = $('#s-desk').value.trim();
+      if (pw) { cfg.salt = Math.random().toString(36).slice(2,12); cfg.passHash = await hashPw(pw, cfg.salt); }
+      agents.forEach(a => { if (!a.customModel) a.model = cfg.model; });
+      store.set(cfg); applyCfg(); checkPanels(); toast('Settings disimpan'); $('#dlg').close();
+    };
+    $('#s-reset').onclick = () => { if (confirm('Hapus konfigurasi prototype dan mulai wizard dari awal?')) { LS.removeItem('dh.config'); SS.clear(); location.reload(); } };
+  }
+  if (dlgTab === 'agents') {
+    const free = DESKS.filter(d => !agents.some(a => a.desk === d.id));
+    B.innerHTML = `<table class="t"><thead><tr><th>Agent</th><th>Peran</th><th>Model</th><th>Status</th><th>Skill</th><th></th></tr></thead><tbody>
+      ${agents.map(a => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.role)}</td><td class="mono">${esc(a.model)}</td><td><span class="badge">${STATUS_TXT[a.state]}</span></td><td class="hint">${esc(a.skills.slice(0,4).join(', '))}</td><td>${a.fixed ? '<span class="hint">default</span>' : a.custom ? `<button class="btn btn-ghost btn-sm" data-del="${a.id}">Hapus</button>` : ''}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="card" style="padding:18px;border-radius:var(--r-xl);display:grid;gap:14px;background:var(--surface)">
+        <b>Agent baru</b>
+        <div class="grid2"><div class="field"><label>Nama</label><input class="input" id="na-name" placeholder="mis. Desain"></div><div class="field"><label>Peran</label><input class="input" id="na-role" placeholder="mis. UI Designer"></div></div>
+        <div class="field"><label>Kata kunci skill (dipakai orchestrator untuk membagi tugas)</label><input class="input" id="na-skills" placeholder="desain, figma, logo, warna"></div>
+        <div style="display:flex;align-items:center;gap:10px">${['#008c8d','#ff8a00','#53589a','#a42423','#ebe3a5','#2fbf71'].map((c,i) => `<button class="sw" data-c="${c}" style="width:26px;height:26px;border-radius:50%;border:${i?'2px solid transparent':'2px solid var(--ink)'};background:${c}"></button>`).join('')}
+          <span class="hint" style="margin-left:auto">${free.length} meja kosong</span><button class="btn btn-primary btn-sm" id="na-add" ${free.length ? '' : 'disabled'}>Tambah ke kantor</button></div>
+      </div>`;
+    let color = '#008c8d';
+    B.querySelectorAll('.sw').forEach(s => s.onclick = () => { color = s.dataset.c; B.querySelectorAll('.sw').forEach(x => x.style.borderColor = x === s ? 'var(--ink)' : 'transparent'); });
+    $('#na-add').onclick = () => {
+      const name = $('#na-name').value.trim(); if (!name) { $('#na-name').focus(); return; }
+      if (agents.some(a => a.name.toLowerCase() === name.toLowerCase())) { toast('Nama agent sudah dipakai'); return; }
+      const a = initAgent({ id:'a'+Date.now(), name, role:$('#na-role').value.trim() || 'Worker', desk:free[0].id, hair:pick(['#141414','#6b3e1f','#c98d63','#e8d5b0']), shirt:color, skin:pick(SKIN),
+        skills:$('#na-skills').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean), model:cfg.model, custom:true }, { t:[5,9], pose:'stand' });
+      agents.push(a); goIdle(a); pushMsg('sys', `${name} bergabung ke kantor`); renderAll(); renderDlg(); toast(`${name} masuk lewat pintu`);
+    };
+    B.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const a = agentById(b.dataset.del); if (a.task) { toast('Agent sedang bekerja'); return; } agents = agents.filter(x => x !== a); if (selected === a) selected = null; renderAll(); renderDlg(); });
+  }
+  if (dlgTab === 'skills') {
+    const items = [
+      ['desk-mcp','Trading Desk','Chart, plan, alert, proposal order (konfirmasi manual)', 'Trader', true],
+      ['rin-studio-api','Rin Studio','/api/generate, history, karakter Rin', 'Rin', true],
+      ['filesystem','Lokal','Baca/tulis di ~/Documents/AI (per agent bisa dibatasi)', 'Kode, Riset', true],
+      ['github','gh CLI','Branch, PR, issue. Push selalu minta konfirmasi', 'Kode', false],
+      ['web-search','Bawaan CLI','Pencarian web untuk riset', 'Riset', true],
+    ];
+    B.innerHTML = `<p class="hint" style="margin:0">MCP server dan skill yang boleh dipakai agent. Orchestrator hanya membagi tugas ke agent yang punya akses.</p>` +
+      items.map(([n,src,d,who,on]) => `<div class="mcp"><svg class="i" style="color:var(--brand)"><use href="#i-puzzle"/></svg><div style="flex:1"><b class="mono" style="font-weight:500">${n}</b> <span class="badge">${src}</span><div class="hint">${d}</div><div class="hint" style="font-size:11.5px">Dipakai: ${who}</div></div><button class="switch ${on?'on':''}" onclick="this.classList.toggle('on')"></button></div>`).join('');
+  }
+  if (dlgTab === 'server') {
+    const M = MODES[cfg.mode], up = Math.round((Date.now() - sys.startedAt)/1000);
+    const nRun = tasks.filter(t => t.status === 'running' || t.status === 'needs_confirm').length;
+    const svcOk = cfg.mode !== 'manual' && (isVps() || sys.macAwake);
+    B.innerHTML = `
+      <div><div class="label" style="margin-bottom:10px">Mode jalan</div>
+        <div class="choice-grid" style="grid-template-columns:repeat(3,1fr)">${Object.entries(MODES).map(([k,m]) => `<button class="choice ${cfg.mode===k?'on':''}" data-mode="${k}" style="padding:14px"><b>${m.label}</b><span class="badge">${m.sub}</span><span class="hint" style="font-size:12.5px">${m.d}</span></button>`).join('')}</div></div>
+      <div class="srv">
+        <div class="srv-head"><span class="dot ${svcOk ? 'ok' : cfg.mode === 'manual' ? 'wait' : 'bad'}"></span><b>Layanan</b><span class="badge ${svcOk ? 'soft' : ''}">${cfg.mode === 'manual' ? 'tidak dijaga' : !sys.macAwake && !isVps() ? 'tidur' : isVps() ? 'active (running)' : 'running'}</span></div>
+        <dl class="kv"><dt>Unit</dt><dd>${M.unit}</dd><dt>PID</dt><dd>${sys.macAwake || isVps() ? sys.pid : '—'}</dd><dt>Uptime</dt><dd>${fmtDur(up)}</dd><dt>Restart</dt><dd>${sys.restarts}× ${cfg.mode !== 'manual' ? '(KeepAlive/Restart=always)' : ''}</dd><dt>Log</dt><dd>${isVps() ? 'journalctl -u denslab-harness' : 'data/logs/server.log'}</dd></dl>
+        <div style="display:flex;gap:8px"><button class="btn btn-outline btn-sm" id="srv-restart" ${cfg.mode === 'manual' ? 'disabled' : ''}>Restart</button><button class="btn btn-ghost btn-sm" id="srv-log">${sys.logOpen ? 'Tutup log' : 'Lihat log'}</button></div>
+        ${sys.logOpen ? `<div class="log">${sys.log.map(l => `<span class="t">${l.t}</span> ${l.warn ? `<span class="w">${esc(l.text)}</span>` : esc(l.text)}`).join('\n')}</div>` : ''}
+      </div>
+      ${cfg.mode !== 'vps' ? `<div class="srv">
+        <div class="srv-head"><svg class="i" style="color:var(--accent)"><use href="#i-moon"/></svg><b>Daya Mac</b><span class="badge ${caffeinateOn() ? 'hl' : ''}">${!sys.macAwake ? 'Mac tidur' : caffeinateOn() ? 'caffeinate aktif' : 'boleh tidur'}</span></div>
+        ${cfg.mode === 'mac' ? `<label style="display:flex;gap:12px;align-items:center"><button type="button" class="switch ${cfg.keepAwake ? 'on' : ''}" id="srv-awake"></button><span><b>Tahan Mac tetap bangun selama ada tugas</b><br><span class="hint">${caffeinateOn() ? `Sekarang menahan: ${nRun} tugas berjalan.` : 'Tidak menahan: antrian kosong atau fitur mati.'} Layar tetap boleh mati.</span></span></label>` : `<div class="hint" style="color:var(--accent)">Mode manual tidak bisa menahan tidur. Saat Mac tidur, server ikut mati.</div>`}
+        <div class="hint">Selalu terjaga saat dicolok listrik (jalankan sendiri, butuh password admin): <span class="mono">sudo pmset -c sleep 0 displaysleep 10</span>. Lid ditutup tetap tidur kecuali mode clamshell.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" id="srv-idle" ${sys.macAwake ? '' : 'disabled'}>Simulasi idle sleep</button><button class="btn btn-outline btn-sm" id="srv-lid" ${sys.macAwake ? '' : 'disabled'}>Simulasi tutup lid</button><button class="btn btn-primary btn-sm" data-wake ${sys.macAwake ? 'disabled' : ''}>Bangunkan Mac</button></div>
+      </div>` : `
+      <div class="srv">
+        <div class="srv-head"><svg class="i" style="color:var(--brand)"><use href="#i-office"/></svg><b>Akses</b><span class="badge soft">tailnet</span></div>
+        <div class="grid2"><div class="field"><label>Alamat Tailscale</label><input class="input mono" id="srv-tail" value="${esc(cfg.tailnet)}"></div>
+          <div class="field"><label>Peran instance</label><select class="input" id="srv-role"><option value="primary" ${cfg.role==='primary'?'selected':''}>Primary · menjalankan agent</option><option value="standby" ${cfg.role==='standby'?'selected':''}>Standby · hanya status</option></select></div></div>
+        <div class="hint">Harness tetap 127.0.0.1 di VPS dan dibuka lewat <span class="mono">tailscale serve</span>. Mode publik (Caddy + domain) baru bisa dipilih setelah 2FA aktif.</div>
+      </div>
+      <div class="srv">
+        <div class="srv-head"><span class="dot ${macReachable() ? 'ok' : 'bad'}"></span><b>harness-node di Mac</b><span class="badge ${macReachable() ? 'soft' : 'red'}">${!cfg.node.paired ? 'belum dipasang' : sys.macAwake ? 'online' : 'Mac tidur'}</span></div>
+        ${cfg.node.paired ? `<dl class="kv"><dt>Perangkat</dt><dd>${esc(cfg.node.name || 'MacBook')}</dd><dt>Koneksi</dt><dd>keluar dari Mac → VPS (wss via tailnet)</dd><dt>Diteruskan</dt><dd>127.0.0.1:3000 Rin Studio · 127.0.0.1:4818 Desk</dd><dt>Terakhir aktif</dt><dd>${sys.macAwake ? 'sekarang' : new Date(sys.sleepAt).toLocaleTimeString('id-ID')}</dd></dl>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" id="srv-idle" ${sys.macAwake ? '' : 'disabled'}>Simulasi Mac tidur</button><button class="btn btn-primary btn-sm" data-wake ${sys.macAwake ? 'disabled' : ''}>Bangunkan Mac</button><button class="btn btn-ghost btn-sm" id="srv-revoke" style="color:var(--red);margin-left:auto">Cabut akses Mac</button></div>`
+        : sys.pairCode ? `<div class="hint">Jalankan di Mac (kode berlaku 10 menit, sekali pakai):</div><div class="pair">${sys.pairCode}</div><div class="term" style="margin:0"><span>$</span> npx denslab-harness node pair ${sys.pairCode}<br><span style="color:#9aa8a5"># menunggu Mac…</span></div>`
+        : `<div class="hint">Rin Studio dan Trading Desk tetap di Mac. harness-node menyambung keluar ke VPS, jadi port Mac tidak dibuka. Selama belum dipasangkan, agent Rin dan Trader offline.</div><div><button class="btn btn-primary btn-sm" id="srv-pair">Buat kode pairing</button></div>`}
+      </div>`}`;
+    B.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { setMode(b.dataset.mode); renderDlg(); });
+    $('#srv-restart') && ($('#srv-restart').onclick = () => { sys.restarts++; sys.startedAt = Date.now(); sys.pid += 3; slog(cfg.mode === 'mac' ? `[launchd] kickstart -k → pid ${sys.pid}` : `[systemd] restart → pid ${sys.pid}`); toast('Layanan direstart'); renderDlg(); });
+    $('#srv-log').onclick = () => { sys.logOpen = !sys.logOpen; renderDlg(); };
+    $('#srv-awake') && ($('#srv-awake').onclick = () => { cfg.keepAwake = !cfg.keepAwake; store.set(cfg); renderDlg(); renderHud(); });
+    $('#srv-idle') && ($('#srv-idle').onclick = () => { macSleep('idle'); renderDlg(); });
+    $('#srv-lid') && ($('#srv-lid').onclick = () => { macSleep('lid'); renderDlg(); });
+    B.querySelectorAll('[data-wake]').forEach(b => b.onclick = () => { macWake(); renderDlg(); });
+    $('#srv-pair') && ($('#srv-pair').onclick = newPairCode);
+    $('#srv-revoke') && ($('#srv-revoke').onclick = revokeNode);
+    $('#srv-tail') && ($('#srv-tail').onchange = e => { cfg.tailnet = e.target.value.trim() || cfg.tailnet; store.set(cfg); renderHud(); });
+    $('#srv-role') && ($('#srv-role').onchange = e => { cfg.role = e.target.value; store.set(cfg); toast(cfg.role === 'standby' ? 'Standby: agent tidak menjalankan tugas baru di instance ini' : 'Primary: agent berjalan di instance ini'); });
+  }
+  if (dlgTab === 'runs') {
+    const done = tasks.filter(t => t.status === 'done' || t.status === 'failed').slice().reverse();
+    B.innerHTML = done.length ? `<table class="t"><thead><tr><th>#</th><th>Tugas</th><th>Agent</th><th>Durasi</th><th>Token</th><th>Status</th></tr></thead><tbody>${done.map(t => `<tr><td class="mono">${t.id}</td><td>${esc(t.title)}</td><td>${esc(agentById(t.agentId)?.name || '—')}</td><td class="mono">${t.started && t.ended ? Math.round((t.ended - t.started)/1000) + ' dtk' : '—'}</td><td class="mono">${(t.tokens/1000).toFixed(1)}k</td><td><span class="badge ${t.status==='done'?'soft':'red'}">${t.status==='done'?'selesai':'ditolak'}</span></td></tr>`).join('')}</tbody></table>`
+      : `<div class="hint">Belum ada run yang selesai.</div>`;
+  }
+}
+
+/* ================= PALETTE / HOTKEYS ================= */
+const CMDS = () => [
+  ['Buka Office', () => setView('office'), '1'], ['Buka Rin Studio', () => setView('rin'), '2'], ['Buka Trading Desk', () => setView('desk'), '3'],
+  ['Lipat / buka sidebar kiri', () => setCol('l', !body.classList.contains('l-col')), '⌘B'], ['Lipat / buka sidebar kanan', () => setCol('r', !body.classList.contains('r-col')), '⌘J'],
+  ['Mode fokus', focusMode, '⌘.'], ['Tambah agent', () => $('#add-agent').click(), ''], ['Settings', () => openDlg('settings'), ''], ['Runs & logs', () => openDlg('runs'), ''],
+  ['Server & mode jalan', () => openDlg('server'), ''], ['Simulasi Mac tidur (idle)', () => macSleep('idle'), ''], ['Simulasi tutup lid', () => macSleep('lid'), ''], ['Bangunkan Mac', macWake, ''],
+  ['Ganti tema', () => $('#theme-btn').click(), ''], ['Kunci panel', lock, ''],
+  ...agents.map(a => [`Lihat agent ${a.name}`, () => selectAgent(a), '']),
+];
+let palIdx = 0;
+function openPal(){ $('#pal').showModal(); $('#pal-in').value = ''; palIdx = 0; renderPal(); $('#pal-in').focus(); }
+function renderPal(){ const q = $('#pal-in').value.toLowerCase(); const list = CMDS().filter(c => c[0].toLowerCase().includes(q)); palIdx = Math.min(palIdx, Math.max(0, list.length-1));
+  $('#pal-list').innerHTML = list.map((c,i) => `<div class="pal-item ${i===palIdx?'on':''}" data-i="${i}">${esc(c[0])}${c[2] ? `<kbd>${c[2]}</kbd>` : ''}</div>`).join('') || '<div class="hint" style="padding:12px">Tidak ada perintah</div>';
+  $$('#pal-list .pal-item').forEach(el => el.onclick = () => { $('#pal').close(); list[+el.dataset.i][1](); }); return list; }
+$('#pal-in').oninput = () => { palIdx = 0; renderPal(); };
+$('#pal-in').onkeydown = e => { const list = renderPal();
+  if (e.key === 'ArrowDown') { palIdx = Math.min(list.length-1, palIdx+1); renderPal(); e.preventDefault(); }
+  if (e.key === 'ArrowUp') { palIdx = Math.max(0, palIdx-1); renderPal(); e.preventDefault(); }
+  if (e.key === 'Enter' && list[palIdx]) { $('#pal').close(); list[palIdx][1](); } };
+$('#pal').onclick = e => { if (e.target === $('#pal')) $('#pal').close(); };
+$('#dlg').onclick = e => { if (e.target === $('#dlg')) $('#dlg').close(); };
+$('#open-pal').onclick = openPal;
+document.addEventListener('keydown', e => {
+  if ($('#app').classList.contains('hidden')) return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPal(); }
+  if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); setCol('l', !body.classList.contains('l-col')); }
+  if (mod && e.key.toLowerCase() === 'j') { e.preventDefault(); setCol('r', !body.classList.contains('r-col')); }
+  if (mod && e.key === '.') { e.preventDefault(); focusMode(); }
+  if (e.key === 'Escape' && selected && !$('#dlg').open && !$('#pal').open) selectAgent(null);
+});
+let idleT = Date.now();
+['mousemove','keydown','click'].forEach(ev => document.addEventListener(ev, () => idleT = Date.now(), { passive:true }));
+setInterval(() => { if (cfg && cfg.autolock && SS.getItem('dh.auth') && Date.now() - idleT > cfg.autolock*60000) { lock(); toast('Panel dikunci otomatis'); } }, 10000);
+
+function toast(s){ const el = document.createElement('div'); el.textContent = s; $('#toast').appendChild(el); setTimeout(() => el.remove(), 3200); }
+
+/* ================= BOOT ================= */
+function seed(){
+  if (agents.length) return;
+  agents = defaultAgents();
+  initAgent(agents[0], 'desk'); initAgent(agents[1], 'desk'); initAgent(agents[2], 'desk'); initAgent(agents[3], IDLE_SPOTS[0]); initAgent(agents[4], 'desk');
+  agents[3].spot = IDLE_SPOTS[0];
+  const done1 = newTask('Setup harness & wizard instalasi', 'orch'); Object.assign(done1, { status:'done', progress:100, tokens:8200, started:Date.now()-600000, ended:Date.now()-540000 });
+  const done2 = newTask('Generate 4 pose Rin: cafe sore', 'rin'); Object.assign(done2, { status:'done', progress:100, tokens:3100, started:Date.now()-400000, ended:Date.now()-300000 });
+  const t1 = newTask('Refactor sidebar ke app-shell Pro', 'kode', { progress:42, rate:2.4 });
+  const t2 = newTask('Analisa XAUUSD H1 + plan entry London', 'trader', { progress:38, rate:3.2, confirmAt:62 });
+  const t3 = newTask('Bandingkan pathfinding sprite (A* vs BFS)', 'riset', { progress:12, rate:2.8 });
+  [t1,t2,t3].forEach(t => { t.status = 'running'; t.started = Date.now() - 60000; t.tokens = Math.round(t.progress*90); agentById(t.agentId).task = t; agentById(t.agentId).state = 'working'; });
+  newTask('Update journal mingguan Desk', 'trader');
+}
+function applyCfg(){
+  const P = PROVIDERS[cfg.provider];
+  $('#mode-badge').textContent = cfg.mode === 'vps' ? 'VPS · systemd' : cfg.mode === 'mac' ? 'Mac · launchd' : 'manual';
+  $('#mode-badge').className = 'badge' + (cfg.mode === 'manual' ? ' hl' : '');
+  $('#prov-badge').textContent = `${P.label} · ${cfg.model}`; $('#prov-badge').style.background = P.color; $('#prov-badge').style.color = '#fff';
+  $('#chat-model').textContent = cfg.model;
+  const o = agentById('orch'); if (o) { o.name = cfg.orch || o.name; $('#chat-title').textContent = `Chat ${o.name}`; }
+  $('#agent-list').innerHTML = ''; renderAll();
+}
+let started = false;
+function startApp(){
+  show('app'); seed();
+  if (!started) {
+    started = true;
+    if (LS.getItem('dh.col.l') || innerWidth < 1280) body.classList.add('l-col');
+    if (LS.getItem('dh.col.r') || innerWidth < 1000) body.classList.add('r-col');
+    pushMsg('orch', `Halo, aku **${cfg.orch || 'Dens'}**, orchestrator. Tulis perintah, aku pecah jadi todo dan bagikan ke agent yang cocok. Pakai \`@nama\` untuk langsung ke satu agent.`);
+    pushMsg('sys', 'Trader sedang menyiapkan plan XAUUSD · akan minta konfirmasi');
+    bootLog(); syncReach(); $$('#sleep-ov [data-wake]').forEach(b => b.onclick = macWake);
+    drawBrandMark(); checkPanels(); setInterval(checkPanels, 20000);
+    setInterval(() => { usage.resetMin = Math.max(1, usage.resetMin - 1/6); }, 10000);
+  }
+  applyCfg(); fit(); setView(currentView);
+}
+if (!cfg) { show('setup'); renderWiz(); }
+else if (SS.getItem('dh.auth')) startApp();
+else gotoLogin();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

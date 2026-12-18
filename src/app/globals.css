@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "../styles/dens-ui.css";
+@import "../components/dens-pro/motion-kit/motion.css";
+
+/* ---------- Kantor pixel ---------- */
+.pixel {
+  image-rendering: pixelated;
+}
+.office-dots {
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--muted-foreground) 25%, transparent) 1px, transparent 0) 0 0 / 18px 18px,
+    var(--surface);
+}
+.ag-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ag-label .tag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgb(15 23 22 / 0.82);
+  color: #ecf2f0;
+  font: 500 10.5px/1.3 var(--font-mono);
+  backdrop-filter: blur(4px);
+}
+.ag-label .pb {
+  width: 44px;
+  height: 4px;
+  border-radius: 9px;
+  background: rgb(15 23 22 / 0.6);
+  overflow: hidden;
+}
+.ag-label .pb i {
+  display: block;
+  height: 100%;
+  background: #19a3a4;
+}
+.ag-label .bub {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f1716;
+  font: 600 11.5px/1.3 var(--font-sans);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+.ag-label .warn {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ff8a00;
+  color: #1f1100;
+  font: 700 11px/16px var(--font-mono);
+  text-align: center;
+  animation: dh-bob 0.7s ease-in-out infinite alternate;
+}
+@keyframes dh-bob {
+  to {
+    transform: translateY(-3px);
+  }
+}
+.dh-typing i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  animation: dh-blink 1s infinite;
+}
+.dh-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.dh-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes dh-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-label .warn,
+  .dh-typing i {
+    animation: none;
+  }
+}
