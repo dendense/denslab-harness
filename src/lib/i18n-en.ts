@@ -510,4 +510,6 @@ export const EN: Record<string, string> = {
   "Memory {name}": "{name}'s memory",
   "Memory tim (dibaca semua agent)": "Team memory (read by every agent)",
   "Memory": "Memory",
+  "Itu bukan vault Obsidian (tidak ada folder .obsidian).": "That is not an Obsidian vault (no .obsidian folder).",
+  "Folder catatan harus di dalam vault.": "The notes folder must be inside the vault.",
 }

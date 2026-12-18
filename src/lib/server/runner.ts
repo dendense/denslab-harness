@@ -20,6 +20,7 @@ import { readConfig } from "./auth"
 import { MCP_SERVER, SECRET_GLOBS, claudeArgs, codexAllowedItems, codexArgs, type CliMcp } from "./cli-args"
 import { DATA_DIR } from "./db"
 import { pickMemories, saveMemoryItems } from "./memory"
+import { flushObsidian, hasPendingObsidian, noteTaskEnded } from "./obsidian-sync"
 import { memoryRules, memorySection, parseMemory, type MemoryRow } from "@/lib/memory"
 import { delegationRules, parseDelegation, summaryPrompt, teamLines, terseSection } from "@/lib/delegation"
 import {
@@ -503,6 +504,7 @@ function runTask(task: TaskDTO) {
     const lim = provider === "codex" && st.sessionId ? readCodexLimits(st.sessionId) : null
     if (lim) saveLimits(lim)
     else publish({ type: "usage", usage: usageToday() })
+    noteTaskEnded({ at: Date.now(), agent: agent!.name, title: task.title, ok: !error, tokens: st.tokensIn + st.tokensOut, files: st.files, text: error ? `${L("Gagal:")} ${L(error)}` : text })
     if (delegate) dispatch(task, agent!, delegate)
     onTaskEnded(task.id)
     pump()
@@ -582,6 +584,8 @@ export function shutdown() {
   lg.__harnessDown = true
   for (const child of procs.values()) child.kill("SIGTERM")
   setAwake(false)
+  // Log Obsidian yang masih ditunda ditulis sekarang (isi fungsi sinkron, jadi selesai sebelum proses keluar).
+  if (hasPendingObsidian()) void flushObsidian().catch(() => {})
 }
 
 /** caffeinate hidup selama ada tugas berjalan (mode Mac + toggle di Settings → Server). */

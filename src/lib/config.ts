@@ -71,6 +71,14 @@ export const configSchema = z
     terseReports: z.boolean(),
     /** Memory per agent (Tahap 8a): agent mengingat fakta/preferensi/pelajaran antartugas. */
     memory: z.boolean().default(true),
+    /** Progres ke vault Obsidian (Tahap 8b): catatan proyek + log harian, ditulis harness tanpa token. */
+    obsidian: z
+      .object({
+        enabled: z.boolean(),
+        vault: z.string().trim().max(400),
+        folder: z.string().trim().max(120).regex(/^(?!\.)/, "Folder catatan harus di dalam vault."),
+      })
+      .default({ enabled: false, vault: "", folder: "10-Proyek" }),
     /** Bahasa panel dan jawaban agent. */
     lang: z.enum(["id", "en"]),
     tailnet: z.string().trim().max(120),
@@ -90,6 +98,7 @@ export const DEFAULT_CONFIG: HarnessConfig = {
   keepAwake: true,
   terseReports: true,
   memory: true,
+  obsidian: { enabled: false, vault: "", folder: "10-Proyek" },
   lang: "id",
   tailnet: "",
   role: "primary",
