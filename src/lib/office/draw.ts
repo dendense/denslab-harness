@@ -50,10 +50,17 @@ export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: numb
   }
   DESKS.forEach((d) => {
     if (!sim.agents.some((a) => a.seated && a.desk === d.id)) {
+      // Kursi kosong: sandaran dengan highlight, dudukan, bayangan.
+      g.fillStyle = "rgba(0,0,0,.18)"
+      g.fillRect(d.seat[0] - 6, d.seat[1], 12, 2)
       g.fillStyle = "#2b3533"
       g.fillRect(d.seat[0] - 5, d.seat[1] - 6, 10, 6)
+      g.fillStyle = "#3f4a48"
+      g.fillRect(d.seat[0] - 5, d.seat[1] - 6, 10, 1)
       g.fillStyle = "#1b2221"
       g.fillRect(d.seat[0] - 6, d.seat[1] - 4, 12, 4)
+      g.fillStyle = "#2e3836"
+      g.fillRect(d.seat[0] - 6, d.seat[1] - 4, 12, 1)
     }
   })
   ;[...sim.agents].sort((a, b) => a.py - b.py).forEach((a) => drawAgent(g, a, t, a === opts.selected, a === opts.hovered))

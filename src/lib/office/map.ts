@@ -140,6 +140,42 @@ export function isNightHour(h = new Date().getHours()) {
 }
 
 /* ---------- latar statis ---------- */
+
+/**
+ * Perabot 3/4 (gaya pixel modern, tidak flat): permukaan atas + garis highlight 1px, sisi depan lebih gelap
+ * setinggi `fh`, garis dasar gelap. Tapak tetap (x, y, w, h), jadi tabrakan di grid tidak berubah.
+ */
+function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, top: string, front: string, fh = 4, light = "rgba(255,255,255,.28)") {
+  g.fillStyle = top
+  g.fillRect(x, y, w, h - fh)
+  g.fillStyle = light
+  g.fillRect(x, y, w, 1)
+  g.fillRect(x, y, 1, h - fh)
+  g.fillStyle = front
+  g.fillRect(x, y + h - fh, w, fh)
+  g.fillStyle = "rgba(255,255,255,.10)"
+  g.fillRect(x, y + h - fh, w, 1)
+  g.fillStyle = "rgba(0,0,0,.28)"
+  g.fillRect(x, y + h - 1, w, 1)
+}
+
+/** Tanaman pot: rim terang, sisi gelap, daun tiga nada. */
+function plant(g: CanvasRenderingContext2D, x: number, y: number) {
+  box(g, x + 4, y + 9, 8, 6, "#b85d33", "#8c4423", 3)
+  g.fillStyle = "#cf7a4c"
+  g.fillRect(x + 3, y + 9, 10, 1)
+  const leaf = (cx: number, cy: number, r: number, c: string) => {
+    g.fillStyle = c
+    g.beginPath()
+    g.arc(cx, cy, r, 0, 7)
+    g.fill()
+  }
+  leaf(x + 8, y + 6, 6, "#25734a")
+  leaf(x + 7, y + 5, 5, "#2f8f5b")
+  leaf(x + 5, y + 3, 3, "#46b071")
+  leaf(x + 10, y + 4, 2, "#5fc98a")
+}
+
 export function buildBackground(night: boolean): HTMLCanvasElement {
   const c = document.createElement("canvas")
   c.width = W
@@ -160,6 +196,18 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
       if ((x + y) % 2 === 0) R(x * T + (y % 2 ? 5 : 11), y * T, 1, T - 1, "#c9b48f")
       if (tone === 0) R(x * T + 3, y * T + 6, 2, 1, "#cdb894")
     }
+  // Ambient occlusion: lantai menggelap di dekat dinding.
+  const ao = (x0: number, y0: number, x1: number, y1: number, x: number, y: number, w: number, h: number) => {
+    const gr = g.createLinearGradient(x0, y0, x1, y1)
+    gr.addColorStop(0, "rgba(40,28,14,.22)")
+    gr.addColorStop(1, "rgba(40,28,14,0)")
+    g.fillStyle = gr
+    g.fillRect(x, y, w, h)
+  }
+  ao(0, 2 * T, 0, 2 * T + 12, T, 2 * T, W - 2 * T, 12)
+  ao(T, 0, T + 10, 0, T, 2 * T, 10, H - 3 * T)
+  ao(W - T, 0, W - T - 10, 0, W - T - 10, 2 * T, 10, H - 3 * T)
+  ao(0, H - T, 0, H - T - 8, T, H - T - 8, W - 2 * T, 8)
   // Sinar jendela di lantai (siang hangat, malam biru tipis).
   ;(
     [
@@ -190,19 +238,30 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
   g.strokeStyle = "#0b5657"
   g.lineWidth = 2
   g.strokeRect(1 * T + 3, 2 * T + 3, 8 * T - 6, 6 * T - 6)
+  R(1 * T + 4, 2 * T + 4, 8 * T - 8, 1, "rgba(255,255,255,.12)")
+  R(1 * T + 4, 8 * T - 5, 8 * T - 8, 1, "rgba(0,0,0,.25)")
   for (let i = 0; i < 8; i++) R(1 * T + 8 + i * 15, 7 * T + 6, 6, 2, "#138a8b")
   for (let y = 10; y < ROWS - 1; y++) for (let x = 1; x < 9; x++) R(x * T, y * T, T, T, (x + y) % 2 ? "#e9eeec" : "#d6dfdb")
   R(24 * T, 3 * T, 5 * T, 6 * T, "#9fd6c0")
   g.strokeStyle = "#7fc3aa"
   g.strokeRect(24 * T + 2, 3 * T + 2, 5 * T - 4, 6 * T - 4)
   R(12 * T, 13 * T, 11 * T, 3 * T, "#6c71b5")
+  R(12 * T, 13 * T, 11 * T, 1, "#8f94d4")
+  R(12 * T, 16 * T - 2, 11 * T, 2, "#4c5196")
   for (let x = 12 * T + 4; x < 23 * T - 4; x += 8) {
     R(x, 13 * T + 3, 4, 1, "#8a8fd0")
     R(x + 4, 16 * T - 4, 4, 1, "#8a8fd0")
   }
   R(0, 0, W, T, "#1f2726")
-  R(0, T, W, T, "#45524f")
+  const wall = g.createLinearGradient(0, T, 0, 2 * T)
+  wall.addColorStop(0, "#56635f")
+  wall.addColorStop(1, "#3f4b48")
+  g.fillStyle = wall
+  g.fillRect(0, T, W, T)
+  R(0, T, W, 1, "#6b7975")
+  for (let x = T; x < W; x += 2 * T) R(x, T + 1, 1, T - 4, "rgba(0,0,0,.18)")
   R(0, 2 * T - 3, W, 3, "#2b3533")
+  R(0, 2 * T - 3, W, 1, "#56635f")
   const h = new Date().getHours()
   const sky = night ? "#14234a" : h < 8 ? "#f6b98a" : h > 16 ? "#f29a6a" : "#8fd3e8"
   ;(
@@ -250,22 +309,30 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
   g.fillRect(9 * T + 10, 2 * T, 1, 7 * T)
   g.fillRect(1 * T, 8 * T + 5, 4 * T, 1)
   g.fillRect(7 * T, 8 * T + 5, 3 * T, 1)
+  g.fillStyle = "rgba(255,255,255,.55)"
+  g.fillRect(9 * T + 6, 2 * T + 4, 1, 7 * T - 8)
+  g.fillRect(1 * T + 2, 8 * T + 6, 4 * T - 4, 1)
+  g.fillRect(7 * T + 2, 8 * T + 6, 3 * T - 4, 1)
+  g.fillStyle = "rgba(0,0,0,.18)"
+  g.fillRect(1 * T, 8 * T + 11, 4 * T, 2)
+  g.fillRect(7 * T, 8 * T + 11, 3 * T, 2)
   R(1 * T, 2 * T, 2 * T, T, "#5a3d28")
   ;["#f74835", "#008c8d", "#ebe3a5", "#53589a", "#ff8a00", "#c0ebd7"].forEach((c, i) => R(1 * T + 2 + i * 5, 2 * T + 2, 4, 11, c))
   DESKS.forEach((d) => drawDeskStatic(g, d))
-  R(25 * T + 2, 4 * T + 2, 3 * T - 4, 3 * T - 4, "#7a5638")
-  R(25 * T + 2, 7 * T - 4, 3 * T - 4, 2, "#5a3d28")
-  R(25 * T + 10, 5 * T + 6, 10, 6, "#f5f7f6")
   ;(
     [
       [24, 5],
       [28, 5],
       [26, 3],
-      [26, 7],
     ] as const
-  ).forEach(([x, y]) => R(x * T + 4, y * T + 4, 8, 8, "#2b3533"))
-  R(1 * T, 11 * T, 5 * T, T, "#8a8f8e")
-  R(1 * T, 11 * T, 5 * T, 3, "#b9c1bf")
+  ).forEach(([x, y]) => box(g, x * T + 4, y * T + 3, 8, 9, "#3c4846", "#262f2d", 3))
+  box(g, 25 * T + 2, 4 * T + 2, 3 * T - 4, 3 * T - 4, "#8f6a49", "#5a3d28", 5)
+  R(25 * T + 10, 5 * T + 6, 10, 6, "#f5f7f6")
+  R(25 * T + 10, 5 * T + 6, 10, 1, "#ffffff")
+  box(g, 26 * T + 4, 7 * T + 3, 8, 9, "#3c4846", "#262f2d", 3)
+  box(g, 1 * T, 11 * T, 5 * T, T, "#c9d1cf", "#8a8f8e", 7)
+  for (let i = 1; i < 5; i++) R(1 * T + i * T, 11 * T + 10, 1, 5, "#6f7473")
+  for (let i = 0; i < 5; i++) R(1 * T + i * T + 7, 11 * T + 12, 3, 1, "#b9c1bf")
   R(1 * T + 3, 11 * T - 4, 10, 14, "#2f2f2f")
   R(1 * T + 5, 11 * T + 2, 6, 4, "#c0392b")
   R(3 * T + 2, 11 * T + 4, 12, 7, "#cfd8d5")
@@ -273,11 +340,12 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
   R(5 * T + 1, 10 * T + 2, 14, T + 12, "#e8eeec")
   R(5 * T + 1, 11 * T + 3, 14, 1, "#b9c1bf")
   R(5 * T + 12, 10 * T + 6, 1, 4, "#888")
-  R(4 * T, 15 * T, 3 * T, T, "#53589a")
-  R(4 * T, 16 * T - 4, 3 * T, 4, "#3e4277")
-  R(4 * T, 15 * T, 2, T, "#3e4277")
-  R(7 * T - 2, 15 * T, 2, T, "#3e4277")
-  R(4 * T + 4, 13 * T + 4, 3 * T - 8, 8, "#7a5638")
+  box(g, 4 * T, 15 * T - 3, 3 * T, 6, "#6268ad", "#3e4277", 2)
+  box(g, 4 * T, 15 * T + 3, 3 * T, T - 3, "#5a60a6", "#3e4277", 4)
+  R(4 * T + 2 + 1.5 * T - 1, 15 * T + 4, 1, 6, "#474c8c")
+  box(g, 4 * T - 1, 15 * T - 3, 3, T + 2, "#4a4f92", "#34386a", 3)
+  box(g, 7 * T - 2, 15 * T - 3, 3, T + 2, "#4a4f92", "#34386a", 3)
+  box(g, 4 * T + 4, 13 * T + 3, 3 * T - 8, 10, "#8f6a49", "#5a3d28", 3)
   ;(
     [
       [14, 14],
@@ -285,16 +353,30 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
       [20, 14],
     ] as const
   ).forEach(([x, y], i) => {
-    g.fillStyle = ["#ff8a00", "#19a3a4", "#f74835"][i]
+    g.fillStyle = "rgba(0,0,0,.2)"
+    g.beginPath()
+    g.ellipse(x * T + 8, y * T + 14, 7, 2, 0, 0, 7)
+    g.fill()
+    g.fillStyle = ["#d97200", "#12807f", "#c9372a"][i]
     g.beginPath()
     g.ellipse(x * T + 8, y * T + 10, 7, 6, 0, 0, 7)
     g.fill()
+    g.fillStyle = ["#ff8a00", "#19a3a4", "#f74835"][i]
+    g.beginPath()
+    g.ellipse(x * T + 7, y * T + 9, 5, 4, 0, 0, 7)
+    g.fill()
+    g.fillStyle = "rgba(255,255,255,.35)"
+    g.fillRect(x * T + 4, y * T + 6, 3, 1)
   })
-  R(27 * T, 12 * T - 6, 2 * T, 2 * T + 6, "#1b1f1e")
-  for (let i = 0; i < 5; i++) R(27 * T + 3, 12 * T - 3 + i * 7, 2 * T - 6, 4, "#2b3533")
-  R(26 * T + 3, 12 * T - 6, 10, 20, "#e8eeec")
-  R(26 * T + 4, 12 * T - 5, 8, 8, "#8fd3e8")
-  R(25 * T, 16 * T, 3 * T, T, "#5a3d28")
+  box(g, 27 * T, 12 * T - 6, 2 * T, 2 * T + 6, "#2b3533", "#1b1f1e", 2 * T + 2, "rgba(255,255,255,.18)")
+  for (let i = 0; i < 5; i++) {
+    R(27 * T + 3, 12 * T - 3 + i * 7, 2 * T - 6, 4, "#2b3533")
+    R(27 * T + 3, 12 * T - 3 + i * 7, 2 * T - 6, 1, "#3c4846")
+  }
+  box(g, 26 * T + 3, 12 * T - 6, 10, 20, "#f5f7f6", "#d6dfdb", 12)
+  R(26 * T + 4, 12 * T - 5, 8, 7, "#8fd3e8")
+  R(26 * T + 5, 12 * T - 4, 2, 2, "rgba(255,255,255,.7)")
+  box(g, 25 * T, 16 * T - 2, 3 * T, T + 2, "#6e4c33", "#5a3d28", T - 2)
   for (let i = 0; i < 9; i++) R(25 * T + 2 + i * 5, 16 * T + 2, 4, 11, ["#ebe3a5", "#0b3289", "#c0ebd7", "#a42423"][i % 4])
   // Lukisan kecil di dinding, di sela jendela.
   ;(
@@ -339,17 +421,7 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
   g.lineTo(22 * T + 5, 13 * T - 6)
   g.closePath()
   g.fill()
-  PLANTS.forEach(([x, y]) => {
-    R(x * T + 4, y * T + 9, 8, 6, "#a24f2a")
-    g.fillStyle = "#2f8f5b"
-    g.beginPath()
-    g.arc(x * T + 8, y * T + 6, 6, 0, 7)
-    g.fill()
-    g.fillStyle = "#46b071"
-    g.beginPath()
-    g.arc(x * T + 6, y * T + 4, 3, 0, 7)
-    g.fill()
-  })
+  PLANTS.forEach(([x, y]) => plant(g, x * T, y * T))
   // Vignette halus supaya ruangan terasa lebih dalam.
   const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62)
   vg.addColorStop(0, "rgba(0,0,0,0)")
@@ -363,10 +435,10 @@ function drawDeskStatic(g: CanvasRenderingContext2D, d: Desk) {
   const x0 = d.x * T
   const y0 = d.y * T
   const w = d.w * T
-  g.fillStyle = "#8a6446"
-  g.fillRect(x0 + 1, y0 + 2, w - 2, 12)
-  g.fillStyle = "#6a4a32"
-  g.fillRect(x0 + 1, y0 + 14, w - 2, 2)
+  box(g, x0 + 1, y0 + 2, w - 2, 14, "#9a7352", "#6a4a32", 4)
+  g.fillStyle = "#5a3d28"
+  g.fillRect(x0 + 2, y0 + 16, 2, 1)
+  g.fillRect(x0 + w - 4, y0 + 16, 2, 1)
   g.fillStyle = "#d9dedc"
   g.fillRect(x0 + w / 2 - 5, y0 + 10, 10, 2)
   g.fillStyle = ["#ff8a00", "#f5f7f6", "#19a3a4"][d.x % 3]
@@ -389,7 +461,11 @@ function drawDeskStatic(g: CanvasRenderingContext2D, d: Desk) {
   const mon = (cx: number, mw = 14) => {
     g.fillStyle = "#1b1f1e"
     g.fillRect(cx - mw / 2, y0 - 3, mw, 10)
+    g.fillStyle = "#3d4745"
+    g.fillRect(cx - mw / 2, y0 - 3, mw, 1)
+    g.fillStyle = "#2b3533"
     g.fillRect(cx - 1, y0 + 7, 2, 2)
+    g.fillRect(cx - 3, y0 + 9, 6, 1)
     d.screens.push([cx - mw / 2 + 1, y0 - 2, mw - 2, 8])
   }
   if (d.kind === "trade") {
