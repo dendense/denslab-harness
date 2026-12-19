@@ -17,11 +17,18 @@ export function BrandMark({ className }: { className?: string }) {
   )
 }
 
+export const HARNESS_VERSION = process.env.NEXT_PUBLIC_HARNESS_VERSION ?? "1.0.0"
+/** "1.0.0" → "v1.0" (patch nol disembunyikan). */
+export const versionLabel = (v = HARNESS_VERSION) => "v" + v.replace(/\.0$/, "")
+
 export function Brand() {
   return (
-    <span className="flex items-center gap-2.5 text-base font-bold tracking-tight">
+    <span className="flex shrink-0 items-center gap-2.5 text-base font-bold tracking-tight whitespace-nowrap">
       <BrandMark />
       Denslab Harness
+      <span className="rounded-full bg-muted px-1.5 py-px font-mono text-[10.5px] font-semibold text-muted-foreground" title={`Denslab Harness ${HARNESS_VERSION}`}>
+        {versionLabel()}
+      </span>
     </span>
   )
 }

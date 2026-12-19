@@ -176,6 +176,8 @@ Access is set per agent in **Settings → Agents**: *Web only*, *Read files* or 
 
 ## 🗺 Status & roadmap
 
+**Version 1.0** (19 Dec 2026): every checked item below.
+
 - [x] Stages 1–6: dashboard, pixel office, delegation, per-agent access, limits, runs & logs, skills, MCP
 - [x] Stage 7: always on on the Mac (LaunchAgent, stay awake, auto-recovery)
 - [x] EN / ID language

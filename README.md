@@ -176,6 +176,8 @@ Akses diatur per agent di **Settings → Agents**: *Web saja*, *Baca file*, atau
 
 ## 🗺 Status & rencana
 
+**Versi 1.0** (19 Des 2026): semua fitur di bawah yang dicentang.
+
 - [x] Tahap 1–6: dashboard, kantor pixel, delegasi, akses per agent, limit, runs & logs, skill, MCP
 - [x] Tahap 7: hidup terus di Mac (LaunchAgent, tahan tidur, pulih otomatis)
 - [x] Bahasa EN / ID
