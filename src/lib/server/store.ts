@@ -49,6 +49,7 @@ function toAgent(r: Row): AgentDTO {
     paused: Boolean(r.paused),
     access: r.access === "read" || r.access === "write" ? r.access : "web",
     confirm: r.confirm === undefined ? true : Boolean(r.confirm),
+    instructions: typeof r.instructions === "string" ? r.instructions : "",
     workdir: (r.workdir as string) ?? null,
     appTools: json<string[]>(r.app_tools, []),
     skillIds: json<string[]>(r.skill_ids, []),
@@ -108,7 +109,8 @@ export function createAgent(a: NewAgent): AgentDTO {
   return out
 }
 
-export function updateAgent(id: string, patch: { name?: string; paused?: boolean; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[]; skillIds?: string[]; model?: string | null; confirm?: boolean }) {
+export function updateAgent(id: string, patch: { name?: string; paused?: boolean; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[]; skillIds?: string[]; model?: string | null; confirm?: boolean; instructions?: string }) {
+  if (patch.instructions !== undefined) getDb().prepare("UPDATE agents SET instructions = ? WHERE id = ?").run(patch.instructions, id)
   if (patch.confirm !== undefined) getDb().prepare("UPDATE agents SET confirm = ? WHERE id = ?").run(patch.confirm ? 1 : 0, id)
   if (patch.model !== undefined) getDb().prepare("UPDATE agents SET model = ? WHERE id = ?").run(patch.model, id)
   if (patch.app !== undefined) getDb().prepare("UPDATE agents SET app = ? WHERE id = ?").run(patch.app, id)

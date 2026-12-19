@@ -35,6 +35,8 @@ export interface AgentDTO {
   access: "web" | "read" | "write"
   /** Konfirmasi sebelum menulis (docs/KONFIRMASI.md): true = setiap perubahan file ditanyakan dulu. */
   confirm: boolean
+  /** Instruksi tambahan dari pengguna untuk agent ini (maks 1000 karakter), masuk ke system prompt. */
+  instructions: string
   /** Folder proyek (path lengkap). null = folder kosong milik agent di data/workspace. */
   workdir: string | null
   /** Tool MCP aplikasi terhubung (agent.app) yang boleh dipakai. Kosong = tidak ada. */

@@ -210,7 +210,7 @@ export class HarnessStore {
   setModel(agentId: string, model: string | null) {
     return this.act(`/api/agents/${agentId}`, "PATCH", { model })
   }
-  setAccess(agentId: string, patch: { access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[] }) {
+  setAccess(agentId: string, patch: { access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; appTools?: string[]; instructions?: string }) {
     return this.act(`/api/agents/${agentId}`, "PATCH", patch)
   }
   addAgent(a: { name: string; role: string; skills: string[]; shirt: string; hair: string; skin: string; access?: AgentDTO["access"]; workdir?: string | null; app?: string | null; model?: string | null }) {

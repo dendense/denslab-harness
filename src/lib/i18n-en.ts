@@ -549,4 +549,7 @@ export const EN: Record<string, string> = {
   "tanya dulu": "asks first",
   "diizinkan: {path}": "allowed: {path}",
   "ditolak: {path}": "denied: {path}",
+  "Instruksi tambahan": "Extra instructions",
+  "mis. Jawab ringkas: berikan hasilnya saja tanpa penjelasan panjang.": "e.g. Be brief: give only the result, without long explanations.",
+  "Masuk ke system prompt agent ini di setiap tugas. Singkat lebih hemat token. {n}/1000": "Added to this agent's system prompt on every task. Shorter saves tokens. {n}/1000",
 }

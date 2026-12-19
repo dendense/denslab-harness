@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
 import { useStore, type HarnessStore } from "@/lib/client/harness-store"
 import { useLang, useLocale, useT } from "@/lib/client/i18n"
 import { askNotify, notifyPermission, type NotifyPermission } from "@/lib/client/notify"
@@ -404,12 +405,13 @@ function AccessEditor({ agent, apps, store, config, onDone }: { agent: AgentDTO;
   const [tools, setTools] = React.useState(agent.appTools)
   const [appId, setAppId] = React.useState(agent.app ?? "")
   const [confirm, setConfirm] = React.useState(agent.confirm)
+  const [instructions, setInstructions] = React.useState(agent.instructions)
   const [busy, setBusy] = React.useState(false)
   const app = appId ? apps.find((a) => a.id === appId) : undefined
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
-    const ok = (await store.setAccess(agent.id, { access, workdir: folder.trim() || null, app: appId || null, appTools: app?.mcp ? tools : [] })) && (confirm === agent.confirm || (await store.setConfirm(agent.id, confirm)))
+    const ok = (await store.setAccess(agent.id, { access, workdir: folder.trim() || null, app: appId || null, appTools: app?.mcp ? tools : [], instructions })) && (confirm === agent.confirm || (await store.setConfirm(agent.id, confirm)))
     setBusy(false)
     if (ok) {
       toast({ title: t("Akses {name} disimpan", { name: agent.name }), description: `${t(ACCESS[access].label)}${access !== "web" && folder.trim() ? ` · ${folder.trim()}` : ""}`, tone: "success" })
@@ -468,6 +470,19 @@ function AccessEditor({ agent, apps, store, config, onDone }: { agent: AgentDTO;
         </div>
       )}
       {app?.mcp && <AppToolsPicker key={app.id} app={app} value={tools} onChange={setTools} />}
+      <div className="grid gap-1.5 sm:col-span-2">
+        <Label htmlFor={`ins-${agent.id}`}>{t("Instruksi tambahan")}</Label>
+        <Textarea
+          id={`ins-${agent.id}`}
+          value={instructions}
+          maxLength={1000}
+          rows={3}
+          className="text-xs"
+          onChange={(e) => setInstructions(e.target.value)}
+          placeholder={t("mis. Jawab ringkas: berikan hasilnya saja tanpa penjelasan panjang.")}
+        />
+        <span className="text-xs text-muted-foreground">{t("Masuk ke system prompt agent ini di setiap tugas. Singkat lebih hemat token. {n}/1000", { n: instructions.length })}</span>
+      </div>
       {app && !app.mcp && <p className="text-xs text-muted-foreground sm:col-span-2">{t("{app} belum punya server MCP, jadi belum ada tool yang bisa dipakai agent.", { app: app.name })}</p>}
       <div className="flex justify-end sm:col-span-2">
         <Button type="submit" disabled={busy}>
@@ -708,7 +723,7 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
                 </div>
               </div>
               {memFor === a.id && <MemoryEditor agent={a} store={store} enabled={config.memory} />}
-              {editing === a.id && <AccessEditor key={`${a.access}:${a.workdir}:${a.appTools.join()}:${a.confirm}`} agent={a} apps={apps} store={store} config={config} onDone={() => setEditing(null)} />}
+              {editing === a.id && <AccessEditor key={`${a.access}:${a.workdir}:${a.appTools.join()}:${a.confirm}:${a.instructions}`} agent={a} apps={apps} store={store} config={config} onDone={() => setEditing(null)} />}
             </li>
           )
         })}

@@ -161,6 +161,9 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
     "- Sebutkan sumber (judul + URL) bila jawabanmu berasal dari web.",
     "- Jangan pernah meminta atau menampilkan password, API key, atau token.",
   )
+  // Instruksi pengguna untuk agent ini: statis per agent, jadi tetap di bagian prompt yang ter-cache.
+  if (agent.instructions.trim())
+    lines.push("", "Instruksi khusus dari pengguna untukmu (ikuti selama tidak bertentangan dengan aturan akses dan keamanan di atas):", agent.instructions.trim())
   // null/undefined = memory mati. Aturannya statis; daftar memory (berubah-ubah) di paling akhir.
   if (o.memory) lines.push(...memoryRules(orch))
   // undefined = mati; null/string = laporan ringkas (string = isi skill caveman).

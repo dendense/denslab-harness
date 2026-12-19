@@ -121,6 +121,8 @@ export function getDb(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS approvals_task ON approvals (task_id);
   `)
   addColumn("agents", "confirm", "INTEGER NOT NULL DEFAULT 1")
+  // Instruksi tambahan dari pengguna untuk satu agent (mis. "jawab ringkas"), masuk ke system prompt.
+  addColumn("agents", "instructions", "TEXT NOT NULL DEFAULT ''")
   recoverTasks(db)
   try {
     fs.chmodSync(file, 0o600)
