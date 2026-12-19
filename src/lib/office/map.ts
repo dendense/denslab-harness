@@ -64,9 +64,8 @@ block(25, 4, 3, 3)
 block(1, 11, 5, 1)
 block(4, 13, 3, 1)
 block(27, 12, 2, 2)
-block(24, 12, 1, 1)
-block(22, 16, 3, 1)
-block(17, 3, 1, 1)
+block(26, 12, 1, 1) // water cooler, satu pojok dengan rak server
+block(25, 16, 3, 1) // rak buku di bawah pojok utilitas
 export const PLANTS: [number, number][] = [
   [8, 2],
   [10, 2],
@@ -83,12 +82,13 @@ export const IDLE_SPOTS: IdleSpot[] = [
   { t: [3, 12], pose: "stand", dir: "up", note: "ngopi" },
   { t: [4, 15], pose: "sit", note: "istirahat" },
   { t: [6, 15], pose: "sit", note: "istirahat" },
-  { t: [13, 14], pose: "sit", note: "santai" },
-  { t: [16, 14], pose: "sit", note: "santai" },
-  { t: [19, 14], pose: "sit", note: "membaca" },
+  { t: [14, 14], pose: "sit", note: "santai" },
+  { t: [17, 14], pose: "sit", note: "santai" },
+  { t: [20, 14], pose: "sit", note: "membaca" },
   { t: [24, 9], pose: "stand", dir: "up", note: "diskusi" },
   { t: [26, 8], pose: "stand", dir: "up", note: "rapat" },
-  { t: [25, 13], pose: "stand", dir: "left", note: "minum" },
+  { t: [25, 12], pose: "stand", dir: "right", note: "minum" },
+  { t: [26, 15], pose: "stand", dir: "down", note: "membaca" },
   { t: [20, 11], pose: "stand", dir: "down", note: "jalan-jalan" },
 ]
 
@@ -158,12 +158,12 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
   g.lineWidth = 2
   g.strokeRect(1 * T + 3, 2 * T + 3, 8 * T - 6, 6 * T - 6)
   for (let i = 0; i < 8; i++) R(1 * T + 8 + i * 15, 7 * T + 6, 6, 2, "#138a8b")
-  for (let y = 11; y < ROWS - 1; y++) for (let x = 1; x < 9; x++) R(x * T, y * T, T, T, (x + y) % 2 ? "#e9eeec" : "#d6dfdb")
+  for (let y = 10; y < ROWS - 1; y++) for (let x = 1; x < 9; x++) R(x * T, y * T, T, T, (x + y) % 2 ? "#e9eeec" : "#d6dfdb")
   R(24 * T, 3 * T, 5 * T, 6 * T, "#9fd6c0")
   g.strokeStyle = "#7fc3aa"
   g.strokeRect(24 * T + 2, 3 * T + 2, 5 * T - 4, 6 * T - 4)
-  R(12 * T, 13 * T, 9 * T, 3 * T, "#6c71b5")
-  for (let x = 12 * T + 4; x < 21 * T - 4; x += 8) {
+  R(12 * T, 13 * T, 11 * T, 3 * T, "#6c71b5")
+  for (let x = 12 * T + 4; x < 23 * T - 4; x += 8) {
     R(x, 13 * T + 3, 4, 1, "#8a8fd0")
     R(x + 4, 16 * T - 4, 4, 1, "#8a8fd0")
   }
@@ -247,9 +247,9 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
   R(4 * T + 4, 13 * T + 4, 3 * T - 8, 8, "#7a5638")
   ;(
     [
-      [13, 14],
-      [16, 14],
-      [19, 14],
+      [14, 14],
+      [17, 14],
+      [20, 14],
     ] as const
   ).forEach(([x, y], i) => {
     g.fillStyle = ["#ff8a00", "#19a3a4", "#f74835"][i]
@@ -259,13 +259,10 @@ export function buildBackground(night: boolean): HTMLCanvasElement {
   })
   R(27 * T, 12 * T - 6, 2 * T, 2 * T + 6, "#1b1f1e")
   for (let i = 0; i < 5; i++) R(27 * T + 3, 12 * T - 3 + i * 7, 2 * T - 6, 4, "#2b3533")
-  R(24 * T + 3, 12 * T - 6, 10, 20, "#e8eeec")
-  R(24 * T + 4, 12 * T - 5, 8, 8, "#8fd3e8")
-  R(22 * T, 16 * T, 3 * T, T, "#5a3d28")
-  for (let i = 0; i < 9; i++) R(22 * T + 2 + i * 5, 16 * T + 2, 4, 11, ["#ebe3a5", "#0b3289", "#c0ebd7", "#a42423"][i % 4])
-  R(17 * T + 3, 3 * T, 10, 12, "#fff4f8")
-  R(17 * T + 5, 3 * T + 2, 6, 6, "#f3a6c8")
-  R(17 * T + 7, 3 * T + 12, 2, 4, "#7a5638")
+  R(26 * T + 3, 12 * T - 6, 10, 20, "#e8eeec")
+  R(26 * T + 4, 12 * T - 5, 8, 8, "#8fd3e8")
+  R(25 * T, 16 * T, 3 * T, T, "#5a3d28")
+  for (let i = 0; i < 9; i++) R(25 * T + 2 + i * 5, 16 * T + 2, 4, 11, ["#ebe3a5", "#0b3289", "#c0ebd7", "#a42423"][i % 4])
   PLANTS.forEach(([x, y]) => {
     R(x * T + 4, y * T + 9, 8, 6, "#a24f2a")
     g.fillStyle = "#2f8f5b"
