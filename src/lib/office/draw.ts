@@ -94,6 +94,7 @@ export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: numb
         [16, 1],
         [5, 12],
         [26, 6],
+        [22, 12],
       ] as const
     ).forEach(([x, y]) => {
       const gr = g.createRadialGradient(x * T + 8, y * T + 8, 2, x * T + 8, y * T + 8, 40)
