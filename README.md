@@ -43,6 +43,7 @@ Orchestrator membagi tugas, agent Claude Code / Codex mengerjakannya di Mac-mu s
 | 📝 **Memory per agent** | Agent mengingat fakta, preferensimu, dan pelajaran antartugas tanpa panggilan AI tambahan (maks 6 baris per tugas). Lihat, pin, hapus, atau tambah lewat tombol **Memory** di **Settings → Agents**. |
 | 📓 **Progres ke Obsidian** | Harness menulis catatan proyek dan log harian ke vault Obsidian dari data tugas, tanpa token. Teksmu di luar penanda harness tidak diubah. Atur di **Settings → Server**. |
 | ✋ **Tanya dulu sebelum menulis** | Agent Baca-tulis meminta izin sebelum mengubah file: kartu di chat menampilkan perubahannya dengan tombol **Izinkan**, **Tolak** (plus alasan), atau **Izinkan semua di tugas ini**. Atur per agent di **Settings → Agents → Akses & folder**. |
+| 📝 **Instruksi tambahan per agent** | Teks bebas (maks 1000 karakter) yang masuk ke system prompt satu agent, mis. "jawab ringkas, hasilnya saja" untuk menghemat token. Atur di **Settings → Agents → Akses & folder**. |
 | 🕹 **Kantor pixel** | Setiap agent punya meja; status, gelembung kerja, dan antrean tampil langsung di kanvas. |
 | 🌐 **EN / ID** | Satu saklar di **Settings** mengganti bahasa panel, pesan server, dan bahasa jawaban agent. Langsung berlaku. |
 | 📊 **Limit akun** | Sisa limit 5 jam & mingguan dari laporan CLI. Saat habis, tugas tetap antre dan jalan otomatis setelah reset. |

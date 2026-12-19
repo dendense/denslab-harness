@@ -43,6 +43,7 @@ An orchestrator splits the work, Claude Code / Codex agents do it on your own Ma
 | 📝 **Memory per agent** | Agents remember facts, your preferences and lessons across tasks with no extra AI calls (max 6 lines per task). View, pin, delete or add them with the **Memory** button in **Settings → Agents**. |
 | 📓 **Progress to Obsidian** | The harness writes a project note and a daily log to your Obsidian vault from task data, with no tokens. Your text outside the harness markers is never changed. Set it in **Settings → Server**. |
 | ✋ **Ask before writing** | Read-write agents ask before changing a file: a card in the chat shows the change with **Allow**, **Deny** (with a reason) or **Allow all in this task**. Set it per agent in **Settings → Agents → Access & folder**. |
+| 📝 **Per-agent extra instructions** | Free text (max 1000 characters) added to one agent's system prompt, e.g. "be brief, result only" to save tokens. Set it in **Settings → Agents → Access & folder**. |
 | 🕹 **Pixel office** | Every agent has a desk; status, work bubbles and the queue show live on the canvas. |
 | 🌐 **EN / ID** | One switch in **Settings** changes the panel language, server messages and the language agents answer in. Applies immediately. |
 | 📊 **Account limits** | Remaining 5-hour and weekly limits, as reported by the CLI. When a limit runs out, tasks stay queued and start on their own after the reset. |
