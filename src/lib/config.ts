@@ -180,6 +180,9 @@ export const appSchema = z.object({
   mcp: mcpSchema.optional(),
   /** Cara harness menyalakan aplikasi saat mati (tombol "Jalankan server"). */
   start: startSchema.optional(),
+  /** Cara mematikan (tombol "Matikan server"), mis. `bash scripts/launchagent.sh uninstall` untuk layanan launchd.
+   * Kosong = harness menghentikan proses yang mendengarkan di port loopback aplikasi. */
+  stop: startSchema.optional(),
 })
 export type HarnessApp = z.infer<typeof appSchema>
 export const appsSchema = z.array(appSchema).max(12)

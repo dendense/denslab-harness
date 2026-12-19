@@ -1,6 +1,6 @@
 "use client"
 
-import { BrainIcon, FolderCogIcon, LoaderCircleIcon, PauseIcon, PinIcon, PinOffIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { BrainIcon, FolderCogIcon, LoaderCircleIcon, PauseIcon, PinIcon, PinOffIcon, PlayIcon, PlusIcon, PowerIcon, Trash2Icon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
@@ -769,11 +769,13 @@ function AgentsTab({ store, apps, config }: { store: HarnessStore; apps: Harness
   )
 }
 
-function StartEditor({ app, busy, parse, onSave }: { app: HarnessApp; busy: boolean; parse: (cwd: string, cmd: string) => HarnessApp["start"] | null | false; onSave: (s: HarnessApp["start"] | null) => void }) {
+function StartEditor({ app, busy, parse, onSave }: { app: HarnessApp; busy: boolean; parse: (cwd: string, cmd: string) => HarnessApp["start"] | null | false; onSave: (s: HarnessApp["start"] | null, stop: HarnessApp["stop"] | null) => void }) {
   const t = useT()
-  const [cwd, setCwd] = React.useState(app.start?.cwd ?? "")
+  const [cwd, setCwd] = React.useState(app.start?.cwd ?? app.stop?.cwd ?? "")
   const [cmd, setCmd] = React.useState(app.start ? joinCommand([app.start.command, ...app.start.args]) : "")
+  const [stopCmd, setStopCmd] = React.useState(app.stop ? joinCommand([app.stop.command, ...app.stop.args]) : "")
   const st = parse(cwd, cmd)
+  const stop = stopCmd.trim() ? parse(cwd, stopCmd) : null
   return (
     <div className="mt-3 grid gap-3 border-t border-border/70 pt-3 sm:grid-cols-2">
       <Field label={t("Folder")} htmlFor={`st-cwd-${app.id}`}>
@@ -782,13 +784,16 @@ function StartEditor({ app, busy, parse, onSave }: { app: HarnessApp; busy: bool
       <Field label={t("Perintah")} htmlFor={`st-cmd-${app.id}`} hint={t("Diawali {cmds} atau path lengkap. Tanpa shell.", { cmds: START_COMMANDS.join(", ") })}>
         <Input id={`st-cmd-${app.id}`} className="font-mono" value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="bash scripts/dev.sh" />
       </Field>
+      <Field label={t("Perintah matikan (opsional)")} htmlFor={`sp-cmd-${app.id}`} hint={t("Untuk layanan latar (launchd). Kosong = harness menghentikan proses di port aplikasi.")}>
+        <Input id={`sp-cmd-${app.id}`} className="font-mono" value={stopCmd} onChange={(e) => setStopCmd(e.target.value)} placeholder="bash scripts/launchagent.sh uninstall" />
+      </Field>
       <div className="flex justify-end gap-2 sm:col-span-2">
         {app.start && (
-          <Button variant="ghost" disabled={busy} onClick={() => onSave(null)}>
+          <Button variant="ghost" disabled={busy} onClick={() => onSave(null, null)}>
             {t("Hapus start")}
           </Button>
         )}
-        <Button disabled={busy || !st} onClick={() => st && onSave(st)}>
+        <Button disabled={busy || !st || stop === false} onClick={() => st && stop !== false && onSave(st, stop)}>
           {t("Simpan")}
         </Button>
       </div>
@@ -810,6 +815,16 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
   const hintOf = (st: HarnessApp["start"] | null) => (st ? `cd ${st.cwd}\n${joinCommand([st.command, ...st.args])}` : "")
   const newStart = startOf(f.cwd, f.cmd)
   const [busy, setBusy] = React.useState(false)
+  const [stopping, setStopping] = React.useState<string | null>(null)
+
+  async function stopServer(a: HarnessApp) {
+    setStopping(a.id)
+    const res = await fetch(`/api/apps/${a.id}/stop`, { method: "POST" })
+    const d = await res.json().catch(() => ({}))
+    setStopping(null)
+    if (!res.ok) return toast({ title: t("Gagal mematikan {app}", { app: a.name }), description: d.error ?? `HTTP ${res.status}`, tone: "error" })
+    toast({ title: d.down ? t("{app} dimatikan", { app: a.name }) : t("Perintah matikan {app} dijalankan", { app: a.name }), description: d.down ? t("Nyalakan lagi dengan tombol Jalankan server di tab aplikasinya.") : t("Belum turun; cek lagi sebentar lagi."), tone: "success" })
+  }
 
   async function save(next: HarnessApp[], done: string) {
     setBusy(true)
@@ -851,6 +866,10 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
                 <PlayIcon />
                 Start
               </Button>
+              <Button variant="ghost" size="sm" disabled={busy || stopping !== null} onClick={() => stopServer(a)} title={a.stop ? `stop: ${joinCommand([a.stop.command, ...a.stop.args])}` : t("Hentikan proses di port aplikasi")}>
+                {stopping === a.id ? <LoaderCircleIcon className="animate-spin" /> : <PowerIcon />}
+                {t("Matikan")}
+              </Button>
               <Button variant="ghost" size="icon-sm" disabled={busy} onClick={() => save(apps.filter((_, j) => j !== i), t("{app} dihapus dari panel", { app: a.name }))} aria-label={t("Hapus {name}", { name: a.name })} title={t("Hapus")}>
                 <Trash2Icon />
               </Button>
@@ -860,8 +879,8 @@ function AppsTab({ apps, onSaved }: { apps: HarnessApp[]; onSaved: (a: HarnessAp
                   app={a}
                   busy={busy}
                   parse={startOf}
-                  onSave={async (st) => {
-                    const next = apps.map((x) => (x.id === a.id ? { ...x, start: st ?? undefined, hint: st ? hintOf(st) : x.hint } : x))
+                  onSave={async (st, stop) => {
+                    const next = apps.map((x) => (x.id === a.id ? { ...x, start: st ?? undefined, stop: stop ?? undefined, hint: st ? hintOf(st) : x.hint } : x))
                     if (await save(next, st ? t("Perintah start {app} disimpan", { app: a.name }) : t("Perintah start {app} dihapus", { app: a.name }))) setEditing(null)
                   }}
                 />

@@ -56,3 +56,45 @@ test("startApp: validasi folder dan perintah, jalan terlepas, log ditulis, tidak
   if (r.ok) process.kill(r.pid, "SIGTERM")
   fs.rmSync(home, { recursive: true, force: true })
 })
+
+test("stopApp: matikan pendengar port lokal beserta induk runtime-nya, tolak port harness", async () => {
+  const { stopApp, loopbackPort, listeners } = await import("../src/lib/server/app-start.ts")
+  const { spawn } = await import("node:child_process")
+  const net = await import("node:net")
+  assert.equal(loopbackPort("http://127.0.0.1:3000/x"), 3000)
+  assert.equal(loopbackPort("https://contoh.com"), null)
+  const port = await new Promise<number>((res) => {
+    const s = net.createServer().listen(0, "127.0.0.1", () => {
+      const p = (s.address() as { port: number }).port
+      s.close(() => res(p))
+    })
+  })
+  // Induk node yang menjalankan anak node pendengar (mirip `next dev` → next-server).
+  const child = `require("node:http").createServer((q,r)=>r.end("ok")).listen(${port},"127.0.0.1")`
+  const parent = spawn(process.execPath, ["-e", `require("node:child_process").spawn(process.execPath,["-e",${JSON.stringify(child)}],{stdio:"ignore"});setInterval(()=>{},1000)`], { stdio: "ignore" })
+  for (let i = 0; i < 50 && !(await listeners(port)).length; i++) await new Promise((r) => setTimeout(r, 100))
+  assert.equal((await listeners(port)).length, 1)
+
+  assert.equal((await stopApp({ id: "uji", url: `http://127.0.0.1:${port}` }, { selfPort: port })).ok, false, "port harness ditolak")
+  const r = await stopApp({ id: "uji", url: `http://127.0.0.1:${port}` }, { selfPort: 1 })
+  assert.equal(r.ok, true)
+  assert.equal((await listeners(port)).length, 0)
+  await new Promise((res) => setTimeout(res, 300))
+  assert.notEqual(parent.exitCode ?? parent.signalCode, null, "induk runtime ikut dimatikan")
+
+  const none = await stopApp({ id: "uji", url: `http://127.0.0.1:${port}` }, { selfPort: 1 })
+  assert.equal(none.ok, false)
+  assert.equal((await stopApp({ id: "uji", url: "https://contoh.com" })).ok, false)
+})
+
+test("stopApp: perintah stop terdaftar dijalankan di folder aplikasi", async () => {
+  const { stopApp } = await import("../src/lib/server/app-start.ts")
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "harness-stop-")))
+  const app = path.join(home, "Documents", "app")
+  fs.mkdirSync(app, { recursive: true })
+  const ok = await stopApp({ id: "uji", url: "http://127.0.0.1:1", stop: { command: "bash", args: ["-c", "echo mati > stopped.txt"], cwd: app } }, { home })
+  assert.equal(ok.ok, true)
+  assert.equal(fs.readFileSync(path.join(app, "stopped.txt"), "utf8"), "mati\n")
+  assert.equal((await stopApp({ id: "uji", url: "http://127.0.0.1:1", stop: { command: "bash", args: ["-c", "exit 3"], cwd: app } }, { home })).ok, false)
+  assert.equal((await stopApp({ id: "uji", url: "http://127.0.0.1:1", stop: { command: "python3", args: ["-V"], cwd: app } }, { home })).ok, false, "perintah di luar daftar ditolak")
+})
