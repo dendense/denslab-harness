@@ -142,6 +142,10 @@ export function systemPrompt(agent: AgentDTO, all: AgentDTO[], o: { provider: Pr
       lines.push("- Konfirmasi tulis aktif untukmu, jadi kamu tidak mengubah file sendiri: tuliskan perubahan lengkap yang kamu sarankan (path + isi) agar pengguna bisa menerapkannya.")
     if (agent.access === "write")
       lines.push("- Ubah seperlunya saja dan ikuti gaya kode yang ada. Jangan menghapus atau memindahkan file kecuali diminta. Di akhir jawaban sebutkan file yang kamu ubah.")
+    lines.push(
+      "- Setelah membuat atau mengubah file, JANGAN menulis ulang isinya di chat. Cukup sebutkan path-nya (relatif ke folder kerja) dan satu kalimat isinya; pengguna mengecek sendiri. Panel menampilkan daftar file yang kamu ubah.",
+      "- Bila hasilmu aplikasi atau website: berikan alamat yang bisa dibuka (mis. `http://localhost:3000`) beserta perintah menjalankannya bila perlu, atau path file HTML-nya (mis. `site/index.html`) yang bisa dipratinjau di panel Browser harness. Jangan tempel ulang kodenya.",
+    )
   }
   if (o.app) {
     lines.push(

@@ -22,7 +22,7 @@ import { MODES, PROVIDERS, type HarnessApp, type HarnessConfig } from "@/lib/con
 import type { ApprovalDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-import { AppFrame, OfficeView } from "./center-panel"
+import { AppFrame, BrowserView, OfficeView } from "./center-panel"
 import { LeftSidebar } from "./left-sidebar"
 import { RightSidebar } from "./right-sidebar"
 import { SettingsDialog, type DialogTab } from "./settings-dialog"
@@ -113,12 +113,15 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
     },
     [store, toast, t],
   )
+  // Dibuka dari chat (alamat localhost, tombol Pratinjau). Lewat ref karena go() dibuat ulang tiap render.
+  const openBrowserRef = React.useRef<(url: string) => void>(() => {})
   React.useEffect(() => {
-    store.setHandlers({ onLocked: lockIdle, onError: (text) => toast({ title: t(text), tone: "error" }), onTaskEnd, onApproval })
+    store.setHandlers({ onLocked: lockIdle, onError: (text) => toast({ title: t(text), tone: "error" }), onTaskEnd, onApproval, onOpenBrowser: (url) => openBrowserRef.current(url) })
     return store.connect()
   }, [store, lockIdle, toast, onTaskEnd, onApproval, t])
 
   const [view, setView] = React.useState<View>("office")
+  const [browserUrl, setBrowserUrl] = React.useState("")
   const [visited, setVisited] = React.useState<Set<View>>(() => new Set(["office"]))
   const [selected, setSelected] = React.useState<string | null>(null)
   const [dialog, setDialog] = React.useState<{ open: boolean; tab: DialogTab }>({ open: false, tab: "settings" })
@@ -149,12 +152,18 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
   }, [probe])
 
   const appIds = apps.map((a) => a.id)
-  const current = view === "office" || appIds.includes(view) ? view : "office"
+  const current = view === "office" || view === "browser" || appIds.includes(view) ? view : "office"
   const go = (v: View) => {
     setView(v)
     setVisited((s) => (s.has(v) ? s : new Set(s).add(v)))
-    if (v !== "office") probe()
+    if (v !== "office" && v !== "browser") probe()
   }
+  React.useEffect(() => {
+    openBrowserRef.current = (url: string) => {
+      setBrowserUrl(url)
+      go("browser")
+    }
+  })
   const openDialog = (tab: DialogTab) => setDialog({ open: true, tab })
   const focusMode = () => {
     const both = leftRail && rightRail
@@ -222,7 +231,7 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
       <header className="flex h-14 shrink-0 items-center gap-3 rounded-[22px] bg-card px-4 shadow-panel ring-1 ring-border/60">
         <Brand />
         <nav aria-label={t("Panel tengah")} className="ml-3 flex min-w-0 overflow-x-auto rounded-full bg-muted p-1">
-          {[{ id: "office", name: t("Kantor") } as { id: string; name: string }, ...apps].map((tab) => (
+          {[{ id: "office", name: t("Kantor") } as { id: string; name: string }, ...apps, { id: "browser", name: t("Browser") }].map((tab) => (
             <button
               key={tab.id}
               onClick={() => go(tab.id)}
@@ -230,7 +239,7 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
               className={cn("flex h-8 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground", current === tab.id && "bg-card text-foreground shadow-sm")}
             >
               {tab.name}
-              {tab.id !== "office" && (
+              {tab.id !== "office" && tab.id !== "browser" && (
                 <span className={cn("size-1.5 rounded-full", health[tab.id] === undefined ? "bg-muted-foreground/40" : health[tab.id] ? "bg-success" : "bg-destructive")} aria-label={health[tab.id] ? t("berjalan") : health[tab.id] === false ? t("mati") : t("memeriksa")} />
               )}
             </button>
@@ -266,6 +275,7 @@ export function Dashboard({ initialConfig, initialApps }: { initialConfig: Harne
           <div className="size-full" hidden={current !== "office"}>
             <OfficeView store={store} selected={selected} onSelect={setSelected} />
           </div>
+          {visited.has("browser") && <BrowserView url={browserUrl} active={current === "browser"} onNavigate={setBrowserUrl} />}
           {apps.map((a) => visited.has(a.id) && <AppFrame key={a.id} app={a} online={health[a.id] ?? null} active={current === a.id} onRetry={probe} />)}
         </main>
         <ResizeHandle panel={right} label={t("sidebar kanan")} controls="right-sidebar" className="mx-0.5 before:bg-transparent" />

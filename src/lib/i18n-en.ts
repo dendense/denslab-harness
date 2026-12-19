@@ -552,4 +552,10 @@ export const EN: Record<string, string> = {
   "Instruksi tambahan": "Extra instructions",
   "mis. Jawab ringkas: berikan hasilnya saja tanpa penjelasan panjang.": "e.g. Be brief: give only the result, without long explanations.",
   "Masuk ke system prompt agent ini di setiap tugas. Singkat lebih hemat token. {n}/1000": "Added to this agent's system prompt on every task. Shorter saves tokens. {n}/1000",
+  "File tidak ada di folder kerja agent": "File is not in the agent's working folder",
+  "Alamat": "Address",
+  "Browser": "Browser",
+  "Browser harness": "Harness browser",
+  "Buka hasil kerja agent di sini: klik alamat localhost di chat, tombol Pratinjau pada file HTML yang diubah agent, atau ketik alamat di atas. Situs luar sering menolak dibuka di dalam panel; pakai tombol tab baru.": "Open the agents' work here: click a localhost address in the chat, the preview button on an HTML file the agent changed, or type an address above. Outside sites often refuse to open inside the panel; use the new-tab button.",
+  "Pratinjau di panel Browser": "Preview in the Browser panel",
 }

@@ -159,3 +159,68 @@ export function AppFrame({ app, online, active, onRetry }: { app: HarnessApp; on
     </div>
   )
 }
+
+/** Alamat lokal (localhost, 127.0.0.1, *.localhost) dan pratinjau harness dibuka di panel Browser. */
+export const isLocalUrl = (u: string) => u.startsWith("/api/preview/") || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.localhost)(:\d+)?(\/|$)/i.test(u)
+
+/** Panel Browser: membuka hasil kerja agent (dev server lokal atau pratinjau file HTML) tanpa keluar dari harness. */
+export function BrowserView({ url, active, onNavigate }: { url: string; active: boolean; onNavigate: (u: string) => void }) {
+  const t = useT()
+  const [draft, setDraft] = React.useState(url)
+  const [key, setKey] = React.useState(0)
+  const [prev, setPrev] = React.useState(url)
+  if (prev !== url) {
+    setPrev(url)
+    setDraft(url)
+  }
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const v = draft.trim()
+    if (!v) return
+    onNavigate(/^(https?:)?\/\//i.test(v) || v.startsWith("/") ? v : /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?/i.test(v) ? `http://${v}` : `https://${v}`)
+    setKey((k) => k + 1)
+  }
+  return (
+    <div className="flex size-full flex-col" hidden={!active}>
+      <form onSubmit={submit} className="flex shrink-0 items-center gap-1.5 border-b border-border/70 p-2">
+        <Button type="button" variant="ghost" size="icon-sm" disabled={!url} onClick={() => setKey((k) => k + 1)} aria-label={t("Muat ulang")} title={t("Muat ulang")}>
+          <RefreshCwIcon />
+        </Button>
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="http://localhost:3000"
+          aria-label={t("Alamat")}
+          spellCheck={false}
+          className="h-8 min-w-0 flex-1 rounded-full bg-muted px-3.5 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <Button type="button" variant="ghost" size="icon-sm" disabled={!url} asChild={!!url}>
+          {url ? (
+            <a href={url} target="_blank" rel="noopener noreferrer" aria-label={t("Buka di tab baru")} title={t("Buka di tab baru")}>
+              <ExternalLinkIcon />
+            </a>
+          ) : (
+            <ExternalLinkIcon />
+          )}
+        </Button>
+      </form>
+      {url ? (
+        <iframe
+          key={`${url}#${key}`}
+          src={url}
+          title={t("Browser")}
+          className="min-h-0 w-full flex-1 border-0 bg-white"
+          // Pratinjau file buatan agent diisolasi oleh header CSP `sandbox` dari server (origin opaque), bukan atribut
+          // sandbox di sini: sebagian browser tertanam memblokir iframe yang memakai atribut itu.
+        />
+      ) : (
+        <div className="grid flex-1 place-items-center p-6 text-center">
+          <div className="max-w-[420px] text-sm text-muted-foreground">
+            <div className="mb-1 text-base font-bold text-foreground">{t("Browser harness")}</div>
+            {t("Buka hasil kerja agent di sini: klik alamat localhost di chat, tombol Pratinjau pada file HTML yang diubah agent, atau ketik alamat di atas. Situs luar sering menolak dibuka di dalam panel; pakai tombol tab baru.")}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

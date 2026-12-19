@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowUpIcon, FileDiffIcon, ShieldQuestionIcon, ListTodoIcon, MessageSquarePlusIcon, PanelRightCloseIcon, PanelRightOpenIcon, SquareIcon } from "lucide-react"
+import { ArrowUpIcon, EyeIcon, FileDiffIcon, ShieldQuestionIcon, ListTodoIcon, MessageSquarePlusIcon, PanelRightCloseIcon, PanelRightOpenIcon, SquareIcon } from "lucide-react"
 import * as React from "react"
 
 import { Portrait } from "@/components/office/office-canvas"
@@ -16,10 +16,53 @@ import { k } from "@/lib/i18n"
 import type { ApprovalDTO, MessageDTO, TaskDTO } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
+import { isLocalUrl } from "./center-panel"
+
 type Filter = "all" | "active" | "done"
 
 /** **tebal**, `kode`, [teks](url) dan baris baru. Tanpa innerHTML. */
 /** Markdown ringan: blok kode ``` dirender sebagai <pre>, sisanya per baris lewat InlineText. */
+/** Membuka hasil kerja agent di panel Browser: alamat lokal, atau pratinjau file di folder kerja agent. */
+const BrowserCtx = React.createContext<{ open: (url: string) => void; preview: (file: string) => void } | null>(null)
+const PREVIEWABLE = /\.(html?|svg|png|jpe?g|gif|webp|avif|pdf)$/i
+
+function PreviewChip({ file, label }: { file: string; label: string }) {
+  const b = React.useContext(BrowserCtx)
+  const t = useT()
+  if (!b || !PREVIEWABLE.test(file))
+    return (
+      <code className="rounded bg-muted px-1 font-mono text-[0.92em]" title={file}>
+        {label}
+      </code>
+    )
+  return (
+    <button type="button" onClick={() => b.preview(file)} title={t("Pratinjau di panel Browser")} className="inline-flex items-center gap-1 rounded bg-primary/10 px-1 font-mono text-[0.92em] text-primary hover:bg-primary/20">
+      <EyeIcon className="size-3" />
+      {label}
+    </button>
+  )
+}
+
+function LinkOut({ url, label }: { url: string; label: string }) {
+  const b = React.useContext(BrowserCtx)
+  const local = !!b && isLocalUrl(url)
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => {
+        if (!local || e.metaKey || e.ctrlKey || e.shiftKey) return
+        e.preventDefault()
+        b!.open(url)
+      }}
+      className="font-medium text-primary underline underline-offset-2 [overflow-wrap:anywhere]"
+    >
+      {label}
+    </a>
+  )
+}
+
 export function RichText({ text }: { text: string }) {
   // Bagian ganjil = isi blok kode (pagar ``` beserta bahasanya dibuang). Blok yang belum tertutup saat streaming ikut tampil sebagai kode.
   const parts = text.split(/^```[\w+-]*[ \t]*$/m)
@@ -52,13 +95,10 @@ function InlineText({ text }: { text: string }) {
           {line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/)[^)\s]+\)|https?:\/\/[^\s)]+)/g).map((part, i) => {
             // Tautan ke file lokal ([util.js](/Users/…)) tidak bisa dibuka dari browser: tampilkan namanya saja.
             const local = /^\[([^\]]+)\]\((\/[^)\s]+)\)$/.exec(part)
-            if (local)
-              return (
-                <code key={i} className="rounded bg-muted px-1 font-mono text-[0.92em]" title={local[2]}>
-                  {local[1]}
-                </code>
-              )
+            if (local) return <PreviewChip key={i} file={local[2]} label={local[1]} />
             if (part.startsWith("**") && part.endsWith("**")) return <b key={i}>{part.slice(2, -2)}</b>
+            if (part.startsWith("`") && part.endsWith("`") && PREVIEWABLE.test(part.slice(1, -1)) && !/\s/.test(part.slice(1, -1)))
+              return <PreviewChip key={i} file={part.slice(1, -1)} label={part.slice(1, -1)} />
             if (part.startsWith("`") && part.endsWith("`"))
               return (
                 <code key={i} className="rounded bg-muted px-1 font-mono text-[0.92em]">
@@ -67,12 +107,7 @@ function InlineText({ text }: { text: string }) {
               )
             const md = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/)
             const url = md ? md[2] : /^https?:\/\//.test(part) ? part : null
-            if (url)
-              return (
-                <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-2 [overflow-wrap:anywhere]">
-                  {md ? md[1] : part}
-                </a>
-              )
+            if (url) return <LinkOut key={i} url={url} label={md ? md[1] : part} />
             return part
           })}
         </React.Fragment>
@@ -216,52 +251,54 @@ function Message({ m, store }: { m: MessageDTO; store: HarnessStore }) {
   const raw = m.status === "streaming" ? stripMemory(m.text) : m.text
   const shown = a?.kind === "orchestrator" ? stripDelegation(raw) || (m.status === "streaming" ? "" : raw) : raw
   return (
-    <li className="mr-2 flex items-start gap-2">
-      {a && <Portrait agent={a} className="mt-0.5 size-7" />}
-      <div className="min-w-0 flex-1">
-        <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-          <b className="text-foreground">{a?.name ?? "Agent"}</b>
-          {task?.kind === "delegated" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">{t("tugas dari {name}", { name: store.orchestrator()?.name ?? "orchestrator" })}</span>}
-          {task?.kind === "summary" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">{t("rangkuman tim")}</span>}
-          {cur?.status === "running" && <span className="truncate">{activity ?? t("sedang bekerja…")}</span>}
-          {cur?.status === "queued" && <span>{t("antre")}</span>}
-          {cur && cur.status === "done" && cur.tools.length > 0 && <span className="truncate">· {[...new Set(cur.tools)].join(", ")}</span>}
-        </div>
-        <div className={cn("w-fit max-w-full rounded-[18px] rounded-tl-md bg-surface px-3.5 py-2 text-[13.5px] leading-relaxed [overflow-wrap:anywhere] ring-1 ring-border/70", m.status === "error" && "ring-destructive/40")}>
-          {shown ? (
-            <RichText text={shown} />
-          ) : (
-            <span className="dh-typing" aria-label="mengetik">
-              <i />
-              <i />
-              <i />
-            </span>
+    <BrowserCtx.Provider value={{ open: (u) => store.openBrowser(u), preview: (f) => m.agentId && void store.preview(m.agentId, f) }}>
+      <li className="mr-2 flex items-start gap-2">
+        {a && <Portrait agent={a} className="mt-0.5 size-7" />}
+        <div className="min-w-0 flex-1">
+          <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+            <b className="text-foreground">{a?.name ?? "Agent"}</b>
+            {task?.kind === "delegated" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">{t("tugas dari {name}", { name: store.orchestrator()?.name ?? "orchestrator" })}</span>}
+            {task?.kind === "summary" && <span className="shrink-0 rounded-full bg-muted px-1.5 py-px">{t("rangkuman tim")}</span>}
+            {cur?.status === "running" && <span className="truncate">{activity ?? t("sedang bekerja…")}</span>}
+            {cur?.status === "queued" && <span>{t("antre")}</span>}
+            {cur && cur.status === "done" && cur.tools.length > 0 && <span className="truncate">· {[...new Set(cur.tools)].join(", ")}</span>}
+          </div>
+          <div className={cn("w-fit max-w-full rounded-[18px] rounded-tl-md bg-surface px-3.5 py-2 text-[13.5px] leading-relaxed [overflow-wrap:anywhere] ring-1 ring-border/70", m.status === "error" && "ring-destructive/40")}>
+            {shown ? (
+              <RichText text={shown} />
+            ) : (
+              <span className="dh-typing" aria-label="mengetik">
+                <i />
+                <i />
+                <i />
+              </span>
+            )}
+          </div>
+          {cur && cur.files.length > 0 && (
+            <details className="mt-1 text-xs text-muted-foreground">
+              <summary className="w-fit cursor-pointer rounded-full px-2 py-0.5 hover:bg-accent hover:text-foreground">
+                <FileDiffIcon className="mr-1 inline size-3.5 align-[-3px]" />
+                {cur.status === "running" ? t("Sedang mengubah {n} file", { n: cur.files.length }) : t("Mengubah {n} file", { n: cur.files.length })}
+              </summary>
+              <ul className="mt-1 ml-2 grid gap-0.5 font-mono text-[11.5px]">
+                {cur.files.map((f) => (
+                  <li key={f} className="truncate" title={f}>
+                    {PREVIEWABLE.test(f) ? <PreviewChip file={f} label={f} /> : f}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {cur?.status === "running" && store.approvalsFor(cur.id).map((ap) => <ApprovalCard key={ap.id} approval={ap} agentName={a?.name ?? "Agent"} store={store} />)}
+          {cur?.status === "running" && (
+            <Button variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs text-muted-foreground" onClick={() => store.stop(cur.id)}>
+              <SquareIcon className="size-3" />
+              {t("Hentikan")}
+            </Button>
           )}
         </div>
-        {cur && cur.files.length > 0 && (
-          <details className="mt-1 text-xs text-muted-foreground">
-            <summary className="w-fit cursor-pointer rounded-full px-2 py-0.5 hover:bg-accent hover:text-foreground">
-              <FileDiffIcon className="mr-1 inline size-3.5 align-[-3px]" />
-              {cur.status === "running" ? t("Sedang mengubah {n} file", { n: cur.files.length }) : t("Mengubah {n} file", { n: cur.files.length })}
-            </summary>
-            <ul className="mt-1 ml-2 grid gap-0.5 font-mono text-[11.5px]">
-              {cur.files.map((f) => (
-                <li key={f} className="truncate" title={f}>
-                  {f}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {cur?.status === "running" && store.approvalsFor(cur.id).map((ap) => <ApprovalCard key={ap.id} approval={ap} agentName={a?.name ?? "Agent"} store={store} />)}
-        {cur?.status === "running" && (
-          <Button variant="ghost" size="sm" className="mt-1 h-7 px-2 text-xs text-muted-foreground" onClick={() => store.stop(cur.id)}>
-            <SquareIcon className="size-3" />
-            {t("Hentikan")}
-          </Button>
-        )}
-      </div>
-    </li>
+      </li>
+    </BrowserCtx.Provider>
   )
 }
 

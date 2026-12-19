@@ -34,7 +34,9 @@ export class HarnessStore {
   private onError: ((text: string) => void) | null = null
   private onTaskEnd: ((t: TaskDTO) => void) | null = null
   private onApproval: ((a: ApprovalDTO) => void) | null = null
-  setHandlers(h: { onLocked: () => void; onError: (text: string) => void; onTaskEnd?: (t: TaskDTO) => void; onApproval?: (a: ApprovalDTO) => void }) {
+  private onOpenBrowser: ((url: string) => void) | null = null
+  setHandlers(h: { onLocked: () => void; onError: (text: string) => void; onTaskEnd?: (t: TaskDTO) => void; onApproval?: (a: ApprovalDTO) => void; onOpenBrowser?: (url: string) => void }) {
+    this.onOpenBrowser = h.onOpenBrowser ?? null
     this.onLocked = h.onLocked
     this.onError = h.onError
     this.onTaskEnd = h.onTaskEnd ?? null
@@ -196,6 +198,15 @@ export class HarnessStore {
   }
   deleteMemory(id: number) {
     return this.act(`/api/memories/${id}`, "DELETE")
+  }
+  /** Buka alamat di panel Browser (panel tengah). */
+  openBrowser(url: string) {
+    this.onOpenBrowser?.(url)
+  }
+  /** Pratinjau file di folder kerja agent lewat panel Browser. */
+  async preview(agentId: string, file: string) {
+    const d = await this.act("/api/preview", "POST", { agentId, path: file })
+    if (d && typeof d.url === "string") this.openBrowser(d.url)
   }
   approvalsFor(taskId: number) {
     return this.approvals.filter((a) => a.taskId === taskId)
