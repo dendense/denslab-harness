@@ -1,17 +1,17 @@
 import { cn } from "@/lib/utils"
 
-/** Wajah pixel 12×12 di kotak Mars Green. */
+/** Harness: satu simpul pusat mengikat tiga agent; simpul oranye = orchestrator. Sama dengan src/app/icon.svg. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span className={cn("grid size-8 place-items-center rounded-[9px] bg-brand", className)} aria-hidden>
-      <svg viewBox="0 0 12 12" className="pixel size-5" shapeRendering="crispEdges">
-        <rect x="3" y="3" width="1" height="2" fill="#fff" />
-        <rect x="8" y="3" width="1" height="2" fill="#fff" />
-        <g fill="#ff8a00">
-          <rect x="3" y="7" width="1" height="1" />
-          <rect x="4" y="8" width="4" height="1" />
-          <rect x="8" y="7" width="1" height="1" />
-        </g>
+      <svg viewBox="0 0 24 24" className="size-6">
+        <path d="M12 4.5 L4.5 18 L19.5 18 Z" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M12 12 L12 4.5 M12 12 L4.5 18 M12 12 L19.5 18" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="12" cy="12" r="3.2" fill="#fff" />
+        <circle cx="12" cy="12" r="1.2" fill="var(--color-brand, #008c8d)" />
+        <circle cx="12" cy="4.5" r="2.4" fill="#ff8a00" />
+        <circle cx="4.5" cy="18" r="2.4" fill="#fff" />
+        <circle cx="19.5" cy="18" r="2.4" fill="#fff" />
       </svg>
     </span>
   )
