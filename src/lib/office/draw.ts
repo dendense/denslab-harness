@@ -22,21 +22,33 @@ function getPhoto() {
   }
   return photoReady ? photo : null
 }
+/**
+ * Foto 2000×1125 dipetakan supaya lantainya (x 81–1922, y 145–1061) tepat menutupi lantai denah
+ * (tile 1–28 × baris 2–16); sama dengan pemetaan tabrakan di map.ts.
+ */
+const PSX = (1922 - 81) / (W - 2 * T)
+const PSY = (1061 - 145) / (H - 2 * T - T)
+const PHOTO_RECT: [number, number, number, number] = [T - 81 / PSX, 2 * T - 145 / PSY, 2000 / PSX, 1125 / PSY]
 /** Titik di foto asli (2000×1125) → koordinat kantor (W×H). */
-const P = (x: number, y: number): [number, number] => [(x * W) / 2000, (y * H) / 1125]
+const P = (x: number, y: number): [number, number] => [T + (x - 81) / PSX, 2 * T + (y - 145) / PSY]
 const PHOTO = {
-  windows: [750, 945, 1210, 1405].map((x) => P(x, 140)[0]),
-  windowW: P(110, 0)[0],
-  floorY: P(0, 140)[1],
-  clock: P(1102, 110),
-  lamp: P(1495, 858),
-  deskLamps: [P(1300, 535), P(1478, 530)],
-  tv: P(1300, 825),
-  racks: [P(1818, 798), P(1872, 798)],
-  coffee: [P(112, 722), P(106, 800)],
+  windows: [752, 947, 1212, 1407].map((x) => P(x, 145)[0]),
+  windowW: 108 / PSX,
+  floorY: P(0, 145)[1],
+  clock: P(1101, 108),
+  lamp: P(1494, 856),
+  deskLamps: [P(1297, 532), P(1477, 534)],
+  tv: P(1300, 826),
+  /** LED rak server persis di lampu foto: tiap unit punya 3 LED status + 1 LED biru di kiri. */
+  rackLeds: [
+    { xs: [1830, 1836, 1841], blue: 1803, ys: [814, 828, 843, 857, 871, 885] },
+    { xs: [1894, 1900, 1906], blue: 1868, ys: [814, 828, 843, 857, 871] },
+  ].map((r) => ({ xs: r.xs.map((x) => P(x, 0)[0]), blue: P(r.blue, 0)[0], ys: r.ys.map((y) => P(0, y)[1]) })),
+  racks: [P(1830, 850), P(1900, 850)],
+  coffee: [P(115, 714), P(110, 788)],
   kitchen: P(300, 760),
   orch: P(330, 330),
-  microwave: P(312, 742),
+  microwave: P(327, 740),
 }
 
 let bg: (HTMLCanvasElement & { night?: boolean; hour?: number }) | null = null
@@ -397,7 +409,7 @@ export function drawPortrait(cv: HTMLCanvasElement, a: { orch?: boolean; shirt: 
 function drawPhotoFrame(g: CanvasRenderingContext2D, img: HTMLImageElement, sim: OfficeWorld, t: number, night: boolean, opts: { selected?: Agent | null; hovered?: Agent | null }) {
   g.imageSmoothingEnabled = true
   g.imageSmoothingQuality = "high"
-  g.drawImage(img, 0, 0, W, H)
+  g.drawImage(img, ...PHOTO_RECT)
   g.imageSmoothingEnabled = false
   const R = (x: number, y: number, w: number, h: number, c: string) => {
     g.fillStyle = c
@@ -460,14 +472,18 @@ function drawPhotoFrame(g: CanvasRenderingContext2D, img: HTMLImageElement, sim:
       R(Math.round(kx + Math.sin(p * 6 + i) * 1.5), Math.round(ky - p * 10), 1, 1, `rgba(255,255,255,${(0.7 * (1 - p)).toFixed(2)})`)
     }
   })
-  // LED rak server berkedip.
-  PHOTO.racks.forEach(([rx, ry], r) => {
-    for (let i = 0; i < 8; i++)
-      for (let j = 0; j < 2; j++) {
-        const on = Math.sin(t * (3 + ((i + j + r) % 5)) + (r * 31 + i * 7 + j) * 12.9898) > 0.2
-        if (on) R(rx + j * 2.5, ry + i * 3.8, 1, 1, j ? "#ffb347" : "#5dff9c")
-      }
-  })
+  // LED rak server berkedip tepat di lampu foto (hijau = aktivitas, oranye sesekali, biru berdenyut).
+  PHOTO.rackLeds.forEach((r, ri) =>
+    r.ys.forEach((y, i) => {
+      r.xs.forEach((x, j) => {
+        const v = Math.sin(t * (3 + ((i + j + ri) % 5)) + (ri * 31 + i * 7 + j) * 12.9898)
+        if (v > 0.15) R(x - 0.6, y - 0.6, 1.3, 1.3, v > 0.93 ? "#ffb347" : "#7dffb0")
+        else R(x - 0.6, y - 0.6, 1.3, 1.3, "rgba(0,0,0,.45)")
+      })
+      const b = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i * 0.7 + ri))
+      R(r.blue - 0.5, y - 1, 1, 2, `rgba(120,190,255,${b.toFixed(2)})`)
+    }),
+  )
   // Jam microwave berkedip.
   if (Math.floor(t * 2) % 2) R(PHOTO.microwave[0], PHOTO.microwave[1], 2, 1, "#5dff9c")
 
@@ -487,7 +503,7 @@ function drawPhotoFrame(g: CanvasRenderingContext2D, img: HTMLImageElement, sim:
     glow(PHOTO.orch[0], PHOTO.orch[1], 50, "255,200,120", 0.12)
     const tvA = 0.2 + Math.sin(t * 3) * 0.05 + (Math.sin(t * 17) > 0.8 ? 0.06 : 0)
     glow(PHOTO.tv[0], PHOTO.tv[1], 36, "120,170,255", tvA)
-    PHOTO.racks.forEach(([x, y]) => glow(x + 2, y + 14, 22, "60,220,140", 0.1 + Math.sin(t * 5) * 0.03))
+    PHOTO.racks.forEach(([x, y]) => glow(x, y, 20, "60,220,140", 0.1 + Math.sin(t * 5) * 0.03))
     g.globalCompositeOperation = "source-over"
   }
   // Cahaya monitor saat agent bekerja (lebih terasa di malam hari).

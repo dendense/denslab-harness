@@ -27,10 +27,16 @@ export interface IdleSpot {
 }
 export type Dir = "up" | "down" | "left" | "right"
 
-export const grid: number[][] = Array.from({ length: ROWS }, () => Array(COLS).fill(0))
-const block = (x: number, y: number, w = 1, h = 1) => {
-  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (grid[j] && i >= 0 && i < COLS) grid[j][i] = 1
+/* ---------- tabrakan ----------
+ * Dua layout: "photo" (dipetakan dari foto referensi, latar bawaan) dan "pixel" (denah yang digambar kode).
+ * Meja agent (DESKS) dan pintu sama di keduanya; perabot lain berbeda. setLayout() memilih yang aktif. */
+export type Layout = "photo" | "pixel"
+const emptyGrid = () => Array.from({ length: ROWS }, () => Array<number>(COLS).fill(0))
+const fill = (gr: number[][], x: number, y: number, w = 1, h = 1) => {
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (gr[j] && i >= 0 && i < COLS) gr[j][i] = 1
 }
+const pixelGrid = emptyGrid()
+const block = (x: number, y: number, w = 1, h = 1) => fill(pixelGrid, x, y, w, h)
 block(0, 0, COLS, 2)
 block(0, 0, 1, ROWS)
 block(COLS - 1, 0, 1, ROWS)
@@ -98,7 +104,7 @@ export const PLANTS: [number, number][] = [
 ]
 PLANTS.forEach(([x, y]) => block(x, y))
 
-export const IDLE_SPOTS: IdleSpot[] = [
+const PIXEL_IDLE_SPOTS: IdleSpot[] = [
   { t: [2, 12], pose: "stand", dir: "up", note: "ngopi" },
   { t: [3, 12], pose: "stand", dir: "up", note: "ngopi" },
   { t: [8, 12], pose: "stand", dir: "up", note: "minum" },
@@ -117,6 +123,99 @@ export const IDLE_SPOTS: IdleSpot[] = [
 ]
 
 export const DOOR_TILE: [number, number] = [5, 9]
+
+/* ---------- layout foto ----------
+ * Foto 2000×1125: lantai x 81–1922, y 145–1061 = tile 1–28 × baris 2–16 (1 tile ≈ 65,75 × 61,07 px foto).
+ * Setiap blok di bawah diukur dari perabot di foto. */
+const photoGrid = emptyGrid()
+const pb = (x: number, y: number, w = 1, h = 1) => fill(photoGrid, x, y, w, h)
+pb(0, 0, COLS, 2)
+pb(0, 0, 1, ROWS)
+pb(COLS - 1, 0, 1, ROWS)
+pb(0, ROWS - 1, COLS, 1)
+// Ruang orchestrator: partisi kaca kanan (x 9) dan bawah (baris 8, pintu x 5–6), meja, rak buku, tanaman.
+pb(9, 2, 1, 8)
+pb(1, 8, 4, 1)
+pb(7, 8, 2, 1)
+pb(3, 4, 3, 1)
+pb(1, 2, 2, 1)
+pb(8, 2)
+// Tanaman atas.
+pb(10, 2)
+pb(23, 2)
+pb(28, 2)
+// Kubikel: panel belakang (baris 3 dan 7), meja (baris 4 dan 8), sekat samping sampai baris kursi.
+for (const [back, rows] of [
+  [3, [3, 4, 5]],
+  [7, [7, 8, 9, 10]],
+] as const) {
+  pb(11, back, 12, 1)
+  for (const x of [11, 14, 17, 20, 22]) for (const r of rows) pb(x, r)
+}
+DESKS.forEach((d) => pb(d.x, d.y, d.w, 1))
+// Ruang rapat: meja panjang dan 8 kursi (kursi bisa diduduki sebagai titik santai).
+pb(25, 4, 3, 4)
+for (const r of [4, 5, 6]) {
+  pb(24, r)
+  pb(28, r)
+}
+pb(26, 3)
+pb(26, 8)
+// Dapur: lemari + konter (x 1–4), kulkas (x 5), rak camilan (x 6), rak cangkir + tempat sampah (x 7),
+// dispenser (x 8), konter L kiri dengan mesin kopi, meja makan, sofa.
+pb(1, 10, 4, 3)
+pb(5, 10, 1, 3)
+pb(6, 11, 1, 2)
+pb(7, 10, 1, 3)
+pb(8, 11, 1, 2)
+pb(1, 13, 2, 2)
+pb(4, 14, 3, 1)
+pb(4, 16, 3, 1)
+// Lounge: meja bundar kecil, TV + konsol, meja kopi, lengan sofa L, lampu lantai.
+pb(14, 15)
+pb(18, 12, 3, 2)
+pb(18, 14, 3, 1)
+pb(19, 15, 2, 1)
+pb(21, 15, 1, 2)
+pb(22, 13, 1, 2)
+// Rak server dan rak buku.
+pb(27, 12, 2, 3)
+pb(25, 16, 3, 1)
+
+const PHOTO_IDLE_SPOTS: IdleSpot[] = [
+  { t: [3, 13], pose: "stand", dir: "up", note: "masak" },
+  { t: [2, 15], pose: "stand", dir: "up", note: "ngopi" },
+  { t: [8, 13], pose: "stand", dir: "up", note: "minum" },
+  { t: [5, 13], pose: "stand", dir: "down", note: "makan" },
+  { t: [4, 16], pose: "sit", note: "istirahat" },
+  { t: [6, 16], pose: "sit", note: "istirahat" },
+  { t: [13, 14], pose: "sit", note: "santai" },
+  { t: [15, 14], pose: "sit", note: "santai" },
+  { t: [13, 15], pose: "sit", note: "ngobrol" },
+  { t: [15, 15], pose: "sit", note: "ngobrol" },
+  { t: [17, 15], pose: "sit", note: "membaca" },
+  { t: [18, 16], pose: "sit", note: "nonton TV" },
+  { t: [20, 16], pose: "sit", note: "main game" },
+  { t: [24, 5], pose: "sit", note: "rapat" },
+  { t: [28, 6], pose: "sit", note: "rapat" },
+  { t: [24, 8], pose: "stand", dir: "up", note: "diskusi" },
+  { t: [26, 13], pose: "stand", dir: "right", note: "cek server" },
+  { t: [26, 15], pose: "stand", dir: "down", note: "cari buku" },
+]
+
+export const LAYOUTS: Record<Layout, { grid: number[][]; spots: IdleSpot[] }> = {
+  photo: { grid: photoGrid, spots: PHOTO_IDLE_SPOTS },
+  pixel: { grid: pixelGrid, spots: PIXEL_IDLE_SPOTS },
+}
+/** Layout aktif (ikut latar kantor). Diekspor sebagai binding hidup. */
+export let grid = photoGrid
+export let IDLE_SPOTS = PHOTO_IDLE_SPOTS
+export let layout: Layout = "photo"
+export function setLayout(l: Layout) {
+  layout = l
+  grid = LAYOUTS[l].grid
+  IDLE_SPOTS = LAYOUTS[l].spots
+}
 
 /** Kubikel: batas kiri (px) tiap meja kerja, 3 tile lebar, berpusat di meja. */
 export const cubicleX = (d: Desk) => d.x * T - T / 2

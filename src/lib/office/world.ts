@@ -189,6 +189,10 @@ export class OfficeWorld {
       }
     })
   }
+  /** Layout tabrakan berganti (latar foto ↔ pixel): agent yang santai pindah ke titik santai layout baru. */
+  relayout() {
+    for (const a of this.agents) if (!a.task && !a.seated && a.spot && !IDLE_SPOTS.includes(a.spot)) this.goIdle(a)
+  }
   private goIdle(a: Agent) {
     const taken = new Set(this.agents.filter((o) => o !== a && o.spot).map((o) => o.spot))
     const s = pick(IDLE_SPOTS.filter((s) => !taken.has(s))) ?? IDLE_SPOTS[0]

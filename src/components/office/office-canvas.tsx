@@ -3,7 +3,7 @@
 import * as React from "react"
 
 import { RES, drawFrame, drawPortrait, type NightMode, type OfficeBg } from "@/lib/office/draw"
-import { H, W } from "@/lib/office/map"
+import { H, W, layout, setLayout } from "@/lib/office/map"
 import type { Agent, OfficeWorld } from "@/lib/office/world"
 import type { AgentDTO } from "@/lib/types"
 import { tt } from "@/lib/client/i18n"
@@ -46,6 +46,12 @@ export function OfficeCanvas({
   const [scale, setScale] = React.useState(2)
   const hovered = React.useRef<Agent | null>(null)
   const live = React.useRef({ selected, night, scale, bg })
+  // Tabrakan dan titik santai mengikuti latar: foto punya denah perabotnya sendiri.
+  React.useEffect(() => {
+    if (layout === bg) return
+    setLayout(bg)
+    sim.relayout()
+  }, [bg, sim])
   React.useLayoutEffect(() => {
     live.current = { selected, night, scale, bg }
   }, [selected, night, scale, bg])
