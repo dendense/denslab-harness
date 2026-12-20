@@ -1,5 +1,5 @@
 // Menggambar satu frame kantor dari state simulasi.
-import { DESKS, H, T, W, buildBackground, isNightHour } from "./map"
+import { DESKS, DESK_LAMPS, H, SPOTS, T, W, buildBackground, isNightHour } from "./map"
 import type { Agent, OfficeWorld } from "./world"
 
 export type NightMode = "auto" | "day" | "night"
@@ -38,16 +38,7 @@ export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: numb
   g.lineTo(16 * T + 8 + Math.sin(ma) * 5, T + 8 - Math.cos(ma) * 5)
   g.stroke()
 
-  for (let i = 0; i < 5; i++)
-    for (let j = 0; j < 4; j++) {
-      g.fillStyle = Math.sin(t * (3 + i + j) + i * j) > 0.2 ? (j % 2 ? "#ff8a00" : "#2fbf71") : "#2b3533"
-      g.fillRect(27 * T + 6 + j * 6, 12 * T - 2 + i * 7, 2, 2)
-    }
-  for (let i = 0; i < 3; i++) {
-    const p = (t * 0.8 + i / 3) % 1
-    g.fillStyle = `rgba(255,255,255,${0.6 * (1 - p)})`
-    g.fillRect(1 * T + 8 + Math.sin(p * 6 + i) * 2, 11 * T - 6 - p * 10, 1, 1)
-  }
+  drawAmbient(g, t, night)
   DESKS.forEach((d) => {
     if (!sim.agents.some((a) => a.seated && a.desk === d.id)) {
       // Kursi kosong: sandaran dengan highlight, dudukan, bayangan.
@@ -96,22 +87,107 @@ export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: numb
       g.fillStyle = gr
       g.fillRect(cx - 26, cy - 26, 52, 52)
     })
-    ;(
-      [
-        [16, 1],
-        [5, 12],
-        [26, 6],
-        [22, 12],
-      ] as const
-    ).forEach(([x, y]) => {
-      const gr = g.createRadialGradient(x * T + 8, y * T + 8, 2, x * T + 8, y * T + 8, 40)
-      gr.addColorStop(0, "rgba(255,190,110,.18)")
-      gr.addColorStop(1, "rgba(255,190,110,0)")
+    const glow = (x: number, y: number, r: number, c: string, a: number) => {
+      const gr = g.createRadialGradient(x, y, 1, x, y, r)
+      gr.addColorStop(0, `rgba(${c},${a})`)
+      gr.addColorStop(1, `rgba(${c},0)`)
       g.fillStyle = gr
-      g.fillRect(x * T - 32, y * T - 32, 80, 80)
-    })
+      g.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+    const flick = 1 + Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03
+    // Lampu lantai lounge, lampu meja, lampu dapur (hangat, sedikit berkedip).
+    glow(SPOTS.lamp[0], SPOTS.lamp[1], 46, "255,196,120", 0.32 * flick)
+    Object.values(DESK_LAMPS).forEach(([x, y]) => glow(x, y + 6, 22, "255,206,140", 0.28 * flick))
+    glow(3 * T + 8, 10 * T + 8, 40, "255,226,170", 0.14)
+    glow(5 * T + 8, 2 * T + 8, 44, "255,200,120", 0.12)
+    // TV dan rak server memancarkan cahaya dingin.
+    const [tx, ty, tw] = SPOTS.tv
+    glow(tx + tw / 2, ty + 8, 34, "120,170,255", 0.18 + Math.sin(t * 3) * 0.04)
+    glow(SPOTS.racks[0] + T, SPOTS.racks[1] + 24, 30, "60,220,140", 0.1 + Math.sin(t * 5) * 0.03)
     g.globalCompositeOperation = "source-over"
   }
+}
+
+/** Pelengkap yang hidup: LED, TV, uap kopi, gelembung dispenser, awan/bintang, debu di sinar jendela. */
+function drawAmbient(g: CanvasRenderingContext2D, t: number, night: boolean) {
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    g.fillStyle = c
+    g.fillRect(x, y, w, h)
+  }
+  const blink = (seed: number, rate: number) => Math.sin(t * rate + seed * 12.9898) > 0.1
+  // Awan bergerak (siang) atau bintang berkelip (malam) di jendela.
+  SPOTS.windows.forEach(([x, w], wi) => {
+    const x0 = x * T + 4
+    const y0 = T + 4
+    const ww = w * T - 8
+    g.save()
+    g.beginPath()
+    g.rect(x0, y0, ww, T - 11)
+    g.clip()
+    if (night) {
+      for (let s = 0; s < 3; s++) {
+        const a = 0.4 + 0.6 * Math.abs(Math.sin(t * (1.3 + s * 0.7) + wi * 2 + s))
+        R(x0 + ((s * 11 + wi * 7) % ww), y0 + (s % 2) * 2 + 1, 1, 1, `rgba(255,255,255,${a.toFixed(2)})`)
+      }
+    } else {
+      const cx = x0 + ((t * 2.2 + wi * 17) % (ww + 16)) - 8
+      R(cx, y0 + 1, 6, 2, "rgba(255,255,255,.85)")
+      R(cx + 2, y0, 3, 1, "rgba(255,255,255,.85)")
+    }
+    g.restore()
+  })
+  // Debu berkilau di sinar jendela (siang).
+  if (!night)
+    for (let i = 0; i < 14; i++) {
+      const [wx] = SPOTS.windows[i % 4]
+      const p = (t * 0.05 + i * 0.137) % 1
+      const x = wx * T + 6 + ((i * 9) % 24) + p * 16 + Math.sin(t + i) * 2
+      const y = 2 * T + 4 + p * 5 * T
+      R(Math.round(x), Math.round(y), 1, 1, `rgba(255,250,225,${(0.55 * Math.sin(p * Math.PI)).toFixed(2)})`)
+    }
+  // Rak server: LED status acak + lampu jaringan yang berlari.
+  const [rx, ry] = SPOTS.racks
+  for (let rack = 0; rack < 2; rack++)
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 3; j++) {
+        const on = blink(rack * 31 + i * 7 + j, 3 + ((i + j + rack) % 5))
+        R(rx + rack * T + 2 + j * 3, ry + i * 8 + 2, 1, 1, on ? (j === 2 ? "#ff8a00" : "#2fbf71") : "#1b2a24")
+      }
+  const run = Math.floor(t * 8) % 12
+  for (let rack = 0; rack < 2; rack++) R(rx + rack * T + 11, ry + 2 + ((run + rack * 6) % 12) * 4, 1, 2, "#19c9ca")
+  // TV: game kecil (langit, tanah, karakter melompat), berkedip saat ganti adegan.
+  const [tx, ty, tw, th] = SPOTS.tv
+  const scene = Math.floor(t / 6) % 3
+  R(tx, ty, tw, th, ["#4a8fe0", "#1f2a5a", "#e07b4a"][scene])
+  R(tx, ty + th - 3, tw, 3, ["#2fbf71", "#3a4a8a", "#a85a32"][scene])
+  const px = tx + 2 + ((t * 10) % (tw - 6))
+  const jump = Math.abs(Math.sin(t * 4)) * 4
+  R(Math.round(px), Math.round(ty + th - 7 - jump), 3, 4, "#ff8a00")
+  R(tx + tw - 7, ty + th - 6, 3, 3, "#f74835")
+  if (Math.floor(t * 6) % 36 === 0) R(tx, ty, tw, th, "rgba(255,255,255,.5)")
+  R(tx, ty, tw, 1, "rgba(255,255,255,.18)")
+  // Uap mesin kopi.
+  const [kx, ky] = SPOTS.coffee
+  for (let i = 0; i < 4; i++) {
+    const p = (t * 0.7 + i / 4) % 1
+    R(Math.round(kx + 2 + Math.sin(p * 6 + i) * 2), Math.round(ky - p * 12), 1, 1, `rgba(255,255,255,${(0.65 * (1 - p)).toFixed(2)})`)
+  }
+  // Jam microwave (titik dua berkedip) dan LED kulkas.
+  const [mx, my] = SPOTS.microwave
+  R(mx, my, 3, 1, "#2fbf71")
+  if (Math.floor(t * 2) % 2) R(mx + 4, my, 1, 1, "#2fbf71")
+  const [fx, fy] = SPOTS.fridge
+  R(fx, fy, 1, 1, `rgba(120,200,255,${(0.5 + 0.5 * Math.sin(t * 2)).toFixed(2)})`)
+  // Gelembung naik di galon dispenser.
+  const [dx, dy] = SPOTS.dispenser
+  for (let i = 0; i < 2; i++) {
+    const p = (t * 0.45 + i * 0.5) % 1
+    R(dx + 2 + i * 3, Math.round(dy + 6 - p * 7), 1, 1, `rgba(255,255,255,${(0.8 * (1 - p)).toFixed(2)})`)
+  }
+  // LED router di rak buku.
+  const [ox, oy] = SPOTS.router
+  R(ox, oy, 8, 3, "#2b3533")
+  for (let i = 0; i < 3; i++) R(ox + 1 + i * 2, oy + 1, 1, 1, blink(90 + i, 6 + i * 2) ? "#2fbf71" : "#123")
 }
 
 function drawScreens(g: CanvasRenderingContext2D, sim: OfficeWorld, t: number) {
