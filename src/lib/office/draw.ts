@@ -3,6 +3,41 @@ import { DESKS, DESK_LAMPS, H, SPOTS, T, W, buildBackground, isNightHour } from 
 import type { Agent, OfficeWorld } from "./world"
 
 export type NightMode = "auto" | "day" | "night"
+/** Latar kantor: foto referensi Deny (dengan efek cahaya saja) atau denah pixel yang digambar kode. */
+export type OfficeBg = "photo" | "pixel"
+
+/** Resolusi internal canvas (×W, ×H): foto tetap detail, pixel art tetap tajam. */
+export const RES = 2
+
+/* ---------- latar foto ---------- */
+let photo: HTMLImageElement | null = null
+let photoReady = false
+function getPhoto() {
+  if (!photo && typeof Image !== "undefined") {
+    photo = new Image()
+    photo.onload = () => {
+      photoReady = true
+    }
+    photo.src = "/office/office-photo.jpg"
+  }
+  return photoReady ? photo : null
+}
+/** Titik di foto asli (2000×1125) → koordinat kantor (W×H). */
+const P = (x: number, y: number): [number, number] => [(x * W) / 2000, (y * H) / 1125]
+const PHOTO = {
+  windows: [750, 945, 1210, 1405].map((x) => P(x, 140)[0]),
+  windowW: P(110, 0)[0],
+  floorY: P(0, 140)[1],
+  clock: P(1102, 110),
+  lamp: P(1495, 858),
+  deskLamps: [P(1300, 535), P(1478, 530)],
+  tv: P(1300, 825),
+  racks: [P(1818, 798), P(1872, 798)],
+  coffee: [P(112, 722), P(106, 800)],
+  kitchen: P(300, 760),
+  orch: P(330, 330),
+  microwave: P(312, 742),
+}
 
 let bg: (HTMLCanvasElement & { night?: boolean; hour?: number }) | null = null
 
@@ -10,8 +45,12 @@ export function isNight(mode: NightMode) {
   return mode === "auto" ? isNightHour() : mode === "night"
 }
 
-export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: number, opts: { night: NightMode; selected?: Agent | null; hovered?: Agent | null }) {
+export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: number, opts: { night: NightMode; bg?: OfficeBg; selected?: Agent | null; hovered?: Agent | null }) {
   const night = isNight(opts.night)
+  const res = g.canvas.width / W
+  g.setTransform(res, 0, 0, res, 0, 0)
+  const img = opts.bg === "pixel" ? null : getPhoto()
+  if (img) return drawPhotoFrame(g, img, sim, t, night, opts)
   const hr = new Date().getHours()
   if (!bg || bg.hour !== hr || bg.night !== night) {
     bg = buildBackground(night)
@@ -55,22 +94,7 @@ export function drawFrame(g: CanvasRenderingContext2D, sim: OfficeWorld, t: numb
     }
   })
   ;[...sim.agents].sort((a, b) => a.py - b.py).forEach((a) => drawAgent(g, a, t, a === opts.selected, a === opts.hovered))
-
-  sim.planes.forEach((p) => {
-    const k = Math.min(1, p.t / p.dur)
-    const x = p.x0 + (p.x1 - p.x0) * k
-    const y = p.y0 + (p.y1 - p.y0) * k - Math.sin(Math.PI * k) * 28
-    g.fillStyle = "rgba(0,0,0,.2)"
-    g.fillRect(Math.round(x) - 2, Math.round(p.y0 + (p.y1 - p.y0) * k), 4, 1)
-    g.fillStyle = "#ffffff"
-    g.beginPath()
-    g.moveTo(x + 4, y)
-    g.lineTo(x - 3, y - 3)
-    g.lineTo(x - 1, y)
-    g.lineTo(x - 3, y + 3)
-    g.closePath()
-    g.fill()
-  })
+  drawPlanes(g, sim)
 
   if (night) {
     g.fillStyle = "rgba(10,18,44,.42)"
@@ -367,4 +391,131 @@ export function drawPortrait(cv: HTMLCanvasElement, a: { orch?: boolean; shirt: 
     R(12, 4, 1, 4, "#ff8a00")
     R(4, 1, 8, 1, "#ff8a00")
   }
+}
+
+/* ---------- mode foto: foto referensi + efek cahaya ---------- */
+function drawPhotoFrame(g: CanvasRenderingContext2D, img: HTMLImageElement, sim: OfficeWorld, t: number, night: boolean, opts: { selected?: Agent | null; hovered?: Agent | null }) {
+  g.imageSmoothingEnabled = true
+  g.imageSmoothingQuality = "high"
+  g.drawImage(img, 0, 0, W, H)
+  g.imageSmoothingEnabled = false
+  const R = (x: number, y: number, w: number, h: number, c: string) => {
+    g.fillStyle = c
+    g.fillRect(x, y, w, h)
+  }
+  const glow = (x: number, y: number, r: number, c: string, a: number) => {
+    const gr = g.createRadialGradient(x, y, 1, x, y, r)
+    gr.addColorStop(0, `rgba(${c},${a.toFixed(3)})`)
+    gr.addColorStop(1, `rgba(${c},0)`)
+    g.fillStyle = gr
+    g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  const h = new Date().getHours()
+
+  // Jam dinding yang hidup di atas jam foto.
+  const [cx, cy] = PHOTO.clock
+  const now = new Date()
+  g.strokeStyle = "#1b1f1e"
+  g.lineWidth = 0.8
+  g.beginPath()
+  const ha = (((now.getHours() % 12) + now.getMinutes() / 60) / 12) * Math.PI * 2
+  const ma = (now.getMinutes() / 60) * Math.PI * 2
+  R(cx - 4, cy - 4, 8, 8, "#f5f7f6")
+  g.moveTo(cx, cy)
+  g.lineTo(cx + Math.sin(ha) * 2.5, cy - Math.cos(ha) * 2.5)
+  g.moveTo(cx, cy)
+  g.lineTo(cx + Math.sin(ma) * 3.6, cy - Math.cos(ma) * 3.6)
+  g.stroke()
+
+  // Berkas cahaya jendela yang berdenyut + debu berkilau (siang).
+  if (!night) {
+    g.globalCompositeOperation = "lighter"
+    PHOTO.windows.forEach((x, i) => {
+      const a = 0.07 + 0.03 * Math.sin(t * 0.6 + i * 1.7)
+      const gr = g.createLinearGradient(0, PHOTO.floorY, 0, PHOTO.floorY + 6 * T)
+      gr.addColorStop(0, `rgba(255,236,190,${a.toFixed(3)})`)
+      gr.addColorStop(1, "rgba(255,236,190,0)")
+      g.fillStyle = gr
+      g.beginPath()
+      g.moveTo(x, PHOTO.floorY)
+      g.lineTo(x + PHOTO.windowW, PHOTO.floorY)
+      g.lineTo(x + PHOTO.windowW + 26, PHOTO.floorY + 6 * T)
+      g.lineTo(x + 22, PHOTO.floorY + 6 * T)
+      g.closePath()
+      g.fill()
+    })
+    g.globalCompositeOperation = "source-over"
+    for (let i = 0; i < 16; i++) {
+      const wx = PHOTO.windows[i % 4]
+      const p = (t * 0.05 + i * 0.137) % 1
+      const x = wx + ((i * 9) % 24) + p * 18 + Math.sin(t + i) * 2
+      const y = PHOTO.floorY + 2 + p * 5 * T
+      R(Math.round(x), Math.round(y), 1, 1, `rgba(255,250,225,${(0.6 * Math.sin(p * Math.PI)).toFixed(2)})`)
+    }
+  }
+  // Uap kopi.
+  PHOTO.coffee.forEach(([kx, ky], k) => {
+    for (let i = 0; i < 3; i++) {
+      const p = (t * 0.7 + i / 3 + k * 0.5) % 1
+      R(Math.round(kx + Math.sin(p * 6 + i) * 1.5), Math.round(ky - p * 10), 1, 1, `rgba(255,255,255,${(0.7 * (1 - p)).toFixed(2)})`)
+    }
+  })
+  // LED rak server berkedip.
+  PHOTO.racks.forEach(([rx, ry], r) => {
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 2; j++) {
+        const on = Math.sin(t * (3 + ((i + j + r) % 5)) + (r * 31 + i * 7 + j) * 12.9898) > 0.2
+        if (on) R(rx + j * 2.5, ry + i * 3.8, 1, 1, j ? "#ffb347" : "#5dff9c")
+      }
+  })
+  // Jam microwave berkedip.
+  if (Math.floor(t * 2) % 2) R(PHOTO.microwave[0], PHOTO.microwave[1], 2, 1, "#5dff9c")
+
+  // Agent.
+  ;[...sim.agents].sort((a, b) => a.py - b.py).forEach((a) => drawAgent(g, a, t, a === opts.selected, a === opts.hovered))
+  drawPlanes(g, sim)
+
+  // Nuansa waktu: pagi/senja hangat, malam gelap dengan lampu menyala.
+  if (!night && (h < 8 || h >= 16)) R(0, 0, W, H, "rgba(255,140,60,.08)")
+  if (night) {
+    R(0, 0, W, H, "rgba(10,18,44,.46)")
+    g.globalCompositeOperation = "lighter"
+    const flick = 1 + Math.sin(t * 9) * 0.04 + Math.sin(t * 23) * 0.03
+    glow(PHOTO.lamp[0], PHOTO.lamp[1], 50, "255,196,120", 0.34 * flick)
+    PHOTO.deskLamps.forEach(([x, y]) => glow(x, y + 4, 24, "255,206,140", 0.3 * flick))
+    glow(PHOTO.kitchen[0], PHOTO.kitchen[1], 44, "255,226,170", 0.16)
+    glow(PHOTO.orch[0], PHOTO.orch[1], 50, "255,200,120", 0.12)
+    const tvA = 0.2 + Math.sin(t * 3) * 0.05 + (Math.sin(t * 17) > 0.8 ? 0.06 : 0)
+    glow(PHOTO.tv[0], PHOTO.tv[1], 36, "120,170,255", tvA)
+    PHOTO.racks.forEach(([x, y]) => glow(x + 2, y + 14, 22, "60,220,140", 0.1 + Math.sin(t * 5) * 0.03))
+    g.globalCompositeOperation = "source-over"
+  }
+  // Cahaya monitor saat agent bekerja (lebih terasa di malam hari).
+  g.globalCompositeOperation = "lighter"
+  sim.agents.forEach((a) => {
+    if (!(a.seated && (a.state === "working" || a.state === "waiting"))) return
+    const d = sim.deskOf(a)
+    const asking = a.state === "waiting"
+    glow(d.x * T + (d.w * T) / 2, d.y * T + 2, night ? 26 : 16, asking ? "255,138,0" : "25,190,190", (night ? 0.32 : 0.14) * (asking ? 0.8 + 0.4 * Math.abs(Math.sin(t * 4)) : 1))
+  })
+  g.globalCompositeOperation = "source-over"
+}
+
+/** Pesawat kertas dari meja orchestrator saat tugas baru dibagikan. */
+function drawPlanes(g: CanvasRenderingContext2D, sim: OfficeWorld) {
+  sim.planes.forEach((p) => {
+    const k = Math.min(1, p.t / p.dur)
+    const x = p.x0 + (p.x1 - p.x0) * k
+    const y = p.y0 + (p.y1 - p.y0) * k - Math.sin(Math.PI * k) * 28
+    g.fillStyle = "rgba(0,0,0,.2)"
+    g.fillRect(Math.round(x) - 2, Math.round(p.y0 + (p.y1 - p.y0) * k), 4, 1)
+    g.fillStyle = "#ffffff"
+    g.beginPath()
+    g.moveTo(x + 4, y)
+    g.lineTo(x - 3, y - 3)
+    g.lineTo(x - 1, y)
+    g.lineTo(x - 3, y + 3)
+    g.closePath()
+    g.fill()
+  })
 }

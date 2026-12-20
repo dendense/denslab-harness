@@ -1,6 +1,6 @@
 "use client"
 
-import { ExternalLinkIcon, LoaderCircleIcon, MoonIcon, PlayIcon, RefreshCwIcon, SunIcon, SunMoonIcon, XIcon } from "lucide-react"
+import { ExternalLinkIcon, Grid3x3Icon, ImageIcon, LoaderCircleIcon, MoonIcon, PlayIcon, RefreshCwIcon, SunIcon, SunMoonIcon, XIcon } from "lucide-react"
 import * as React from "react"
 
 import { OfficeCanvas, Portrait } from "@/components/office/office-canvas"
@@ -9,7 +9,7 @@ import { useStore, type HarnessStore } from "@/lib/client/harness-store"
 import { useT } from "@/lib/client/i18n"
 import { joinCommand, type HarnessApp } from "@/lib/config"
 import { k } from "@/lib/i18n"
-import type { NightMode } from "@/lib/office/draw"
+import type { NightMode, OfficeBg } from "@/lib/office/draw"
 import type { Agent } from "@/lib/office/world"
 
 import { STATUS_TXT, StatusDot, agentStatus } from "./left-sidebar"
@@ -17,10 +17,22 @@ import { STATUS_TXT, StatusDot, agentStatus } from "./left-sidebar"
 const NIGHT_NEXT: Record<NightMode, NightMode> = { auto: "day", day: "night", night: "auto" }
 const NIGHT_LABEL: Record<NightMode, string> = { auto: k("Ikut jam"), day: k("Siang"), night: k("Malam") }
 
+const BG_KEY = "dh.officeBg"
+const onBgChange = (cb: () => void) => {
+  window.addEventListener("storage", cb)
+  return () => window.removeEventListener("storage", cb)
+}
+
 export function OfficeView({ store, selected, onSelect }: { store: HarnessStore; selected: string | null; onSelect: (id: string | null) => void }) {
   useStore(store)
   const t = useT()
   const [night, setNight] = React.useState<NightMode>("auto")
+  // Latar kantor diingat per browser; bawaan foto referensi dengan efek cahaya.
+  const bg: OfficeBg = React.useSyncExternalStore(onBgChange, () => (localStorage.getItem(BG_KEY) === "pixel" ? "pixel" : "photo"), () => "photo")
+  const toggleBg = () => {
+    localStorage.setItem(BG_KEY, bg === "photo" ? "pixel" : "photo")
+    window.dispatchEvent(new StorageEvent("storage", { key: BG_KEY }))
+  }
   const working = store.tasks.filter((t) => t.status === "running").length
   const queued = store.tasks.filter((t) => t.status === "queued").length
   const sprite = selected ? (store.world.agent(selected) ?? null) : null
@@ -29,13 +41,17 @@ export function OfficeView({ store, selected, onSelect }: { store: HarnessStore;
 
   return (
     <div className="office-dots relative size-full">
-      <OfficeCanvas sim={store.world} night={night} selected={sprite} onSelect={(a: Agent | null) => onSelect(a?.id ?? null)} />
+      <OfficeCanvas sim={store.world} night={night} bg={bg} selected={sprite} onSelect={(a: Agent | null) => onSelect(a?.id ?? null)} />
       <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-card/90 px-3 py-1.5 text-xs font-semibold shadow-panel ring-1 ring-border/60 backdrop-blur">
           <span className="text-primary">{working}</span> {t("bekerja")} · {queued} {t("antre")}
         </span>
       </div>
-      <div className="absolute top-3 right-3">
+      <div className="absolute top-3 right-3 flex gap-2">
+        <Button variant="secondary" size="sm" onClick={toggleBg} title={t("Ganti latar kantor")} className="shadow-panel">
+          {bg === "photo" ? <ImageIcon /> : <Grid3x3Icon />}
+          {bg === "photo" ? t("Foto") : t("Pixel")}
+        </Button>
         <Button variant="secondary" size="sm" onClick={() => setNight(NIGHT_NEXT[night])} title={t("Ganti suasana")} className="shadow-panel">
           {night === "auto" ? <SunMoonIcon /> : night === "day" ? <SunIcon /> : <MoonIcon />}
           {t(NIGHT_LABEL[night])}

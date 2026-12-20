@@ -568,4 +568,7 @@ export const EN: Record<string, string> = {
   "Belum turun; cek lagi sebentar lagi.": "Not down yet; check again in a moment.",
   "Hentikan proses di port aplikasi": "Stop the process on the app's port",
   "Matikan": "Stop",
+  "Ganti latar kantor": "Change office background",
+  "Foto": "Photo",
+  "Pixel": "Pixel",
 }

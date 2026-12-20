@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { drawFrame, drawPortrait, type NightMode } from "@/lib/office/draw"
+import { RES, drawFrame, drawPortrait, type NightMode, type OfficeBg } from "@/lib/office/draw"
 import { H, W } from "@/lib/office/map"
 import type { Agent, OfficeWorld } from "@/lib/office/world"
 import type { AgentDTO } from "@/lib/types"
@@ -23,6 +23,7 @@ function esc(s: string) {
 export function OfficeCanvas({
   sim,
   night = "auto",
+  bg = "photo",
   selected,
   onSelect,
   labels = true,
@@ -31,6 +32,8 @@ export function OfficeCanvas({
 }: {
   sim: OfficeWorld
   night?: NightMode
+  /** Latar: foto referensi + efek cahaya (bawaan) atau denah pixel. */
+  bg?: OfficeBg
   selected?: Agent | null
   onSelect?: (a: Agent | null) => void
   labels?: boolean
@@ -42,10 +45,10 @@ export function OfficeCanvas({
   const labelBox = React.useRef<HTMLDivElement>(null)
   const [scale, setScale] = React.useState(2)
   const hovered = React.useRef<Agent | null>(null)
-  const live = React.useRef({ selected, night, scale })
+  const live = React.useRef({ selected, night, scale, bg })
   React.useLayoutEffect(() => {
-    live.current = { selected, night, scale }
-  }, [selected, night, scale])
+    live.current = { selected, night, scale, bg }
+  }, [selected, night, scale, bg])
 
   React.useLayoutEffect(() => {
     const el = wrap.current
@@ -66,8 +69,8 @@ export function OfficeCanvas({
     if (!g) return
     let raf = 0
     const frame = (ts: number) => {
-      const { selected, night, scale } = live.current
-      drawFrame(g, sim, ts / 1000, { night, selected, hovered: hovered.current })
+      const { selected, night, scale, bg } = live.current
+      drawFrame(g, sim, ts / 1000, { night, bg, selected, hovered: hovered.current })
       if (labels && labelBox.current) renderLabels(labelBox.current, sim, scale, selected ?? null, hovered.current)
       raf = requestAnimationFrame(frame)
     }
@@ -86,8 +89,8 @@ export function OfficeCanvas({
       <div className="relative" style={{ width: W * scale, height: H * scale }}>
         <canvas
           ref={canvas}
-          width={W}
-          height={H}
+          width={W * RES}
+          height={H * RES}
           className={cn("pixel block size-full", fit === "contain" && "rounded-xl shadow-[0_10px_40px_rgb(0_0_0/0.35)]")}
           onMouseMove={
             onSelect
